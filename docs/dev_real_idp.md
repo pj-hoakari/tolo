@@ -81,23 +81,13 @@ base の `keygen` が作る乱数 secret のボリューム `tolo-idp-introspect
 ## ユーザーと所属の用意
 
 IdP はユーザーをテナントごとに持ち、ログインするテナントは認可要求の `resource`（`https://api.example.com/tenants/<tenant_id>`）で指定する  
-IdP の seed ユーザー（`user-123`）は固定テナント `0123456789abcdef` に作られるが、Tenant Management にその `sub` の所属がないので、IdP はログインを `403` で拒否する  
-代わりに、`scripts/idp-signup.sh` で固定テナント（`0123456789abcdef`）にユーザーを作り、その `sub` で Tenant Management の seed を入れ直す
+IdP は起動時に、seed ユーザー `user-123`（パスワード `password`）を固定テナント `0123456789abcdef` に作る  
+`sub` は tolo-idp の既定の seed ファイル（`classpath:seed/users.json`）で決まっている `71c68dc1-2c72-45ac-a191-1c47c1551011` で、`idp-db` を作り直しても変わらない
 
-```bash
-SUB=$(./scripts/idp-signup.sh)
-TOLO_OWNER_SUB="$SUB" docker compose -p toloidpcheck -f compose.yml -f compose.idp.yml -f compose.tm.yml run --rm tenant-management-seed
-```
+`compose.idp.yml` は `tenant-management-seed` の所有者をこの `sub` にするので、`up` のあとはそのまま `user-123` でログインできる  
+所有者は `TOLO_OWNER_SUB` で変えられる。fake IdP の構成（`compose.idp.yml` なし）の所有者は `user-owner` になる
 
-`idp-signup.sh` は `tenant.join` の認可要求で challenge を受け取り、`/api/signup` でユーザーを作って `sub` を標準出力へ出す  
-ユーザーが作成済み（`409`）のときは、`/api/login` でログインして同じ `sub` を出す  
-ただし IdP は所属のないユーザーのログインを `403` で拒否するので、所属を入れる前に 2 回目を実行すると失敗する
-
-`sub` は IdP が作成時に発行する UUID で、`idp-db` を作り直すたびに変わる  
-`down -v` のあとは、ユーザーの作成と seed をやり直す  
-seed は既存の行を残して足すだけなので、compose の起動時に入る `user-owner` の所属も残る
-
-ユーザー名・パスワード・テナントは `IDP_USERNAME`（既定 `user-owner`）・`IDP_PASSWORD`（既定 `password`）・`IDP_TENANT_ID` で変えられる
+ユーザー名・パスワード・テナントは `IDP_USERNAME`（既定 `user-123`）・`IDP_PASSWORD`（既定 `password`）・`IDP_TENANT_ID` で変えられる
 
 ## トークンの取得
 
@@ -185,7 +175,7 @@ NPM_TOKEN=... docker compose -p toloidpcheck \
 - `edge-bridge` も issuer と JWKS を `http://auth.tolo.localhost` に向ける
 
 ユーザーと所属を「ユーザーと所属の用意」の手順で入れたあと、`http://test.tolo.localhost/management` を開くと、ルートドメインのログイン画面（`http://tolo.localhost/login`）に移る  
-`user-owner` と `password` でログインすると、`test.tolo.localhost` にセッションが引き渡され、管理画面に seed のイベントが出る  
+`user-123` と `password` でログインすると、`test.tolo.localhost` にセッションが引き渡され、管理画面に seed のイベントが出る  
 メンバーの管理画面から招待 URL を作ると、Gateway の監査に `CreateTenantInvitation` の `result=ok` が出る
 
 新しいテナントは `http://tolo.localhost/onboarding` から作れる  

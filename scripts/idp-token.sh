@@ -4,7 +4,7 @@ set -euo pipefail
 IDP_BASE_URL="${IDP_BASE_URL:-http://auth.tolo.localhost}"
 IDP_TENANT_ID="${IDP_TENANT_ID:-0123456789abcdef}"
 IDP_SCOPE="${IDP_SCOPE:-openid tenant.read events.read}"
-IDP_USERNAME="${IDP_USERNAME:-user-owner}"
+IDP_USERNAME="${IDP_USERNAME:-user-123}"
 IDP_PASSWORD="${IDP_PASSWORD:-password}"
 IDP_CLIENT_ID="${IDP_CLIENT_ID:-client-123}"
 IDP_CLIENT_SECRET="${IDP_CLIENT_SECRET:-secret}"

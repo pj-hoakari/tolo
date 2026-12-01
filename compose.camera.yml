@@ -12,7 +12,7 @@ services:
         environment:
             ROOT_DOMAIN: localhost
             AUTH_MOCKING: enabled
-            AUTH_MOCK_USER_ID: ${TOLO_OWNER_SUB:-user-owner}
+            AUTH_MOCK_USER_ID: ${TOLO_OWNER_SUB:-71c68dc1-2c72-45ac-a191-1c47c1551011}
             TENANT_SUBDOMAIN_MOCKING: enabled
             AUTH_IDP_CONNECTION_CLIENT_ID: observation-connection
             AUTH_IDP_CONNECTION_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:-secret}

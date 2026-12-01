@@ -208,7 +208,7 @@ IdP 以外のカメラ用のイメージは `TOLO_*_IMAGE` で渡す。設定し
 `tolo-web` は、削除済みの `vendor/` をコピーしない Dockerfile であること
 
 `COMPOSE_FILE` は `compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml:compose.camera.yml`、プロジェクト名は `tolo-camera-e2e` になる
-実物の IdP の開発用 seed ユーザー（`user-123`）は Tenant Management に所属を持たないため、スクリプトが `idp-signup.sh` で固定テナント `0123456789abcdef` の `user-owner` を作り、返った `sub` で `tenant-management-seed` を入れ直す
+スタッフは実物の IdP の開発用 seed ユーザー（`user-123`）で、`compose.idp.yml` が `tenant-management-seed` の所有者をその `sub` にする
 
 確認する内容は次のとおりになる
 

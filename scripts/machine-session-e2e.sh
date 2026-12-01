@@ -13,8 +13,9 @@ ROOT_URL="${ROOT_URL:-http://tolo.localhost}"
 TENANT_URL="${TENANT_URL:-http://test.tolo.localhost}"
 TENANT_ID="${TOLO_TENANT_ID:-0123456789abcdef}"
 EVENT_ID="${TOLO_EVENT_ID:-fedcba9876543210}"
-IDP_USERNAME="${IDP_USERNAME:-user-owner}"
+IDP_USERNAME="${IDP_USERNAME:-user-123}"
 IDP_PASSWORD="${IDP_PASSWORD:-password}"
+STAFF_SUB="${TOLO_OWNER_SUB:-71c68dc1-2c72-45ac-a191-1c47c1551011}"
 IDP_CLIENT_ID="${IDP_CLIENT_ID:-console-ui}"
 IDP_REDIRECT_URI="${IDP_REDIRECT_URI:-${ROOT_URL}/api/auth/callback/tolo-idp}"
 IDP_RESOURCE_HOST="${IDP_RESOURCE_HOST:-api.example.com}"
@@ -219,7 +220,7 @@ cd "${repo_dir}"
 printf 'machine-session-e2e: project=%s\n' "${PROJECT}"
 printf 'machine-session-e2e: compose=%s\n' "${COMPOSE_FILE}"
 
-step '0. start the real-IdP stack and seed the staff user'
+step '0. start the real-IdP stack'
 compose down -v --remove-orphans >/dev/null 2>&1 || true
 compose up -d --wait \
     keygen server nats push-relay tenant-management \
@@ -227,12 +228,7 @@ compose up -d --wait \
 wait_for "${IDP_URL}/oauth2/jwks" 'idp'
 wait_for "${GATEWAY_URL}/readyz" 'service gateway'
 wait_for "${TENANT_URL}/" 'web'
-staff_sub="$(IDP_BASE_URL="${IDP_URL}" IDP_TENANT_ID="${TENANT_ID}" \
-    IDP_USERNAME="${IDP_USERNAME}" IDP_PASSWORD="${IDP_PASSWORD}" \
-    "${script_dir}/idp-signup.sh" | tail -1 | tr -d '[:space:]')"
-[ -n "${staff_sub}" ] || die 'idp-signup.sh returned no sub'
-TOLO_OWNER_SUB="${staff_sub}" compose run --rm tenant-management-seed >/dev/null
-printf '  staff sub=%s\n' "${staff_sub}"
+printf '  staff sub=%s\n' "${STAFF_SUB}"
 
 step '1. log in as staff through the BFF'
 request GET "${TENANT_URL}/auth/login?return=%2Fmanagement"
@@ -281,7 +277,7 @@ step '4. check the sessions and the setup record'
 [ "$(db "SELECT \"kind\" || ':' || \"edgeDeviceId\" FROM \"session\" WHERE \"token\" = '${machine_token}';")" = "machine:${page_id}" ] \
     || die 'the browser does not hold a machine session for the page'
 printf '  the staff session was deleted and the browser holds a machine session for %s\n' "${page_id}"
-[ "$(db "SELECT count(*) FROM \"machineSetupRecord\" WHERE \"tenantId\" = '${TENANT_ID}' AND \"eventId\" = '${EVENT_ID}' AND \"edgeDeviceId\" = '${page_id}' AND \"subject\" = '${staff_sub}';")" = "1" ] \
+[ "$(db "SELECT count(*) FROM \"machineSetupRecord\" WHERE \"tenantId\" = '${TENANT_ID}' AND \"eventId\" = '${EVENT_ID}' AND \"edgeDeviceId\" = '${page_id}' AND \"subject\" = '${STAFF_SUB}';")" = "1" ] \
     || die 'the setup record for the page and the staff subject is missing'
 printf '  the setup record names the page and the staff subject\n'
 

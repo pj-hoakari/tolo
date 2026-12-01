@@ -77,6 +77,17 @@ services:
             idp-redis:
                 condition: service_healthy
 
+    tenant-management-seed:
+        command:
+            - psql
+            - --set=ON_ERROR_STOP=1
+            - --set=tenant_id=${TOLO_TENANT_ID:-0123456789abcdef}
+            - --set=tenant_subdomain=${TOLO_TENANT_SUBDOMAIN:-test}
+            - --set=event_id=${TOLO_EVENT_ID:-fedcba9876543210}
+            - --set=owner_sub=${TOLO_OWNER_SUB:-71c68dc1-2c72-45ac-a191-1c47c1551011}
+            - --file=/seed/tenant-management.sql
+            - postgres://tenant-management-db:5432/tenant_management?sslmode=disable&user=tenant_management&password=${TOLO_TM_DB_PASSWORD:-tenant_management}
+
     idp-db:
         image: postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
         environment:
