@@ -54,7 +54,6 @@ fake IdP がネットワーク `tolo-idp` につながったままだと、そ�
 | `compose.web.yml` | tolo-web の `dev` ターゲット（ホストの 3000）。`compose.edge.yml` と `NPM_TOKEN` が要る |
 | `compose.idp.yml` | 実物の IdP（tolo-idp）と ingress（ホストの 80 番）。`compose.tm.yml` が要る。`server` はホストの 18090 に移る |
 | `compose.idp-web.yml` | tolo-web を実物の IdP につなぐ。`compose.web.yml` と `compose.idp.yml` が要る |
-| `compose.camera.yml` | ESP32 カメラの e2e 用。`compose.idp.yml`・`compose.idp-web.yml` に web の設定を足す |
 | `compose.o11y.yml` | Jaeger を起動し、`server` と `push-relay` のトレースを Jaeger へ送る |
 | `compose.o11y-services.yml` | `compose.yml` 以外の既定のファイルにあるサービスのトレースを Jaeger へ送る。既定の構成と `compose.o11y.yml` が要る |
 
@@ -182,43 +181,33 @@ Gateway と edge-bridge は JWKS を最大 5 分キャッシュするため、�
 ## ESP32 カメラの e2e
 
 `task camera:e2e` は、ESP32 の実機を使わずに、カメラのデバイス認可から signaling の接続までを通しで確かめる
-`compose.idp.yml`・`compose.idp-web.yml`・`compose.tm.yml` を使い、実物の IdP・Tenant Management・認証 DB の上に `compose.camera.yml` を重ねる
-`compose.camera.yml` が足すのは、web の設定だけになる。IdP は `compose.idp.yml` で固定した公開イメージを使う。カメラ client（`esp-camera`・`observation-connection`）は edge-bridge の既定値を使う
+`compose.idp.yml`・`compose.idp-web.yml`・`compose.tm.yml` を使い、実物の IdP・Tenant Management・認証 DB と、実物の IdP につないだ tolo-web の BFF で確かめる
+IdP は `compose.idp.yml` で固定した公開イメージを使う。カメラ client（`esp-camera`・`observation-connection`）は edge-bridge の既定値を使う
 
 ```bash
 task down
 task fakeidp:down
-task camera:e2e
+TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-bc652f7 task camera:e2e
 ```
 
 実物の IdP は ingress の 80 番と、固定名のネットワーク `tolo-idp` を使う
 メインの `tolo` スタックと fake IdP が動いていると衝突するため、先に止める
 
-IdP 以外のカメラ用のイメージは `TOLO_*_IMAGE` で渡す。設定していない場合は、このリポジトリの兄弟ディレクトリ（`../tolo-*`）からビルドする
+各サービスのイメージは compose ファイルの既定値を使う。`TOLO_GATEWAY_IMAGE`・`TOLO_OBS_IMAGE`・`TOLO_OBS_MIGRATE_IMAGE`・`TOLO_EDGE_BRIDGE_IMAGE` などを渡すと、そのイメージに差し替える
+`TOLO_WEB_IMAGE` を渡さないときは、`compose.web.yml` の固定コミットから `NPM_TOKEN` でビルドする
 
-| 環境変数 | 既定のビルド元 |
-| --- | --- |
-| `TOLO_GATEWAY_IMAGE` | `../tolo-service-gateway` |
-| `TOLO_OBS_IMAGE` | `../tolo-observation` |
-| `TOLO_OBS_MIGRATE_IMAGE` | `../tolo-observation`（`migrate` target） |
-| `TOLO_EDGE_BRIDGE_IMAGE` | `../tolo-edge-bridge` |
-| `TOLO_WEB_IMAGE` | `../tolo-web` |
-| `TOLO_FIREBASE_EMULATOR_IMAGE` | `./firebase-emulator` |
-
-`tolo-web` は、削除済みの `vendor/` をコピーしない Dockerfile であること
-
-`COMPOSE_FILE` は `compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml:compose.camera.yml`、プロジェクト名は `tolo-camera-e2e` になる
+`COMPOSE_FILE` は `compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml`、プロジェクト名は `tolo-camera-e2e` になる
 スタッフは実物の IdP の開発用 seed ユーザー（`user-123`）で、`compose.idp.yml` が `tenant-management-seed` の所有者をその `sub` にする
 
 確認する内容は次のとおりになる
 
-1. 実物の IdP から、スタッフの `tenant_access` と `event_access` を Authorization Code + PKCE + Token Exchange で取る
+1. 実物の IdP から、スタッフの `tenant_access` と `event_access` を Authorization Code + PKCE + Token Exchange で取る。これらは Gateway と IdP を直接呼ぶときに使う
 2. Observation に観測ページ端末と観測点を登録し、`kind=CAMERA` の端末を観測点に紐づける。カメラが観測点を持たず、`ListEdgeDevices` が紐づけを返すことを確かめる
 3. `esp-camera` の Device Authorization を開始して `authorization_pending` を確かめ、IdP の BFF エンドポイントで承認する。得た `event_access` が `events.stream` と `edge_device_id` を持つことを確かめる
 4. カメラのトークンで Edge Bridge の `IssueFirestoreToken` を呼び、カスタムトークンに `edge_device_id` があり `session_id` がないことを確かめる
-5. tolo-web の `signaling.requestCameraConnection` を呼び、返るカスタムトークンがカメラの `edge_device_id` とセッションに束縛されていることを確かめる。紐づけのないカメラは Edge Bridge に届く前に拒否される
+5. スタッフとして BFF にログインし、`observation-connection` に観測ページからの接続を認可する。そのセッションで tolo-web の `signaling.requestCameraConnection` を呼び、返るカスタムトークンがカメラの `edge_device_id` とセッションに束縛されていることを確かめる。紐づけのないカメラは Edge Bridge に届く前に拒否される
 6. Firebase Auth と Firestore のエミュレータで、カメラと接続用のトークンが一致するパスを読み書きできることを確かめる
-7. IdP でデバイス認可を失効させ、カメラの Refresh Token が `invalid_grant` になることを確かめる
+7. tolo-web の `camera.revokeDeviceAuthorization` でデバイス認可と接続の委任を失効させ、カメラの Refresh Token が `invalid_grant` になること、認可し直すまで接続できないことを確かめる
 
 Firestore のパス束縛ルール（`edge_device_id` / `session_id` と文書パスの照合）は、この E2E とは別に扱う
 観測ページのマシンセッションは `task machine:e2e` で扱い、このスクリプトには含めない
@@ -236,10 +225,9 @@ Firestore のパス束縛ルール（`edge_device_id` / `session_id` と文書�
 | Edge Bridge | `http://localhost:8787` |
 | Firestore エミュレータ | `http://localhost:8081` |
 | Firebase Auth エミュレータ | `http://localhost:9099` |
-| tolo-web | `http://test.localhost:13000` |
+| tolo-web | `http://test.tolo.localhost`（ingress 経由） |
 
-`tolo-web` は BFF のセッションだけをモックし、下流の Observation・Edge Bridge は実物を呼ぶ
-BFF に渡す `tenant_access` と `event_access` は、スクリプトが実物の IdP から取って環境変数で渡す
+BFF のセッションは、実物の IdP へのログインで作る。セッションの Cookie は `Secure` 付きのため、`task machine:e2e` と同じく、スクリプトがホストごとに持って送る
 
 ## 観測ページのマシンセッションの e2e
 
@@ -288,7 +276,7 @@ ingress がホストの 80 番を使うので、カメラの e2e のスタック
 | `task proposal` | runn の `integration-proposal.yml` で、Flow Control が迂回の提案を保存するまで計測値を送る |
 
 GitHub Actions の `E2E`（`.github/workflows/e2e.yml`）は、PR と `develop` への push のたびに、`compose.web.yml` を除いた構成で `task up`・`task fakeidp:up` を実行し、Gateway の `/readyz` を待ってから `task e2e` を実行する
-同じワークフローのジョブ `machine-session-e2e` は、`compose.web.yml` で固定したコミットの公開イメージ（`ghcr.io/pj-hoakari/tolo-web:sha-<コミット>`）を `TOLO_WEB_IMAGE` に渡して `task machine:e2e` を実行する
+同じワークフローのジョブ `machine-session-e2e` と `camera-e2e` は、`compose.web.yml` で固定したコミットの公開イメージ（`ghcr.io/pj-hoakari/tolo-web:sha-<コミット>`）を `TOLO_WEB_IMAGE` に渡して、それぞれ `task machine:e2e` と `task camera:e2e` を実行する
 
 ## ドキュメント
 

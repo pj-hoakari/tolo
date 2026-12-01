@@ -4,27 +4,27 @@
 #
 # This uses the same overlays as the other real-IdP checks:
 #   compose.yml, compose.tm.yml, compose.idp.yml, compose.obs.yml,
-#   compose.edge.yml, compose.web.yml, compose.idp-web.yml, compose.camera.yml
+#   compose.edge.yml, compose.web.yml, compose.idp-web.yml
 #
-# Camera service images are taken from TOLO_*_IMAGE. If an image is not set,
-# it is built from the sibling repository checkout.
+# Service images are the compose defaults unless TOLO_*_IMAGE overrides them.
+# Without TOLO_WEB_IMAGE, compose builds tolo-web with NPM_TOKEN.
 #
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/.." && pwd)"
-workspace_dir="$(cd -- "${repo_dir}/.." && pwd)"
 
 PROJECT="${COMPOSE_PROJECT_NAME:-tolo-camera-e2e}"
-COMPOSE_FILE="${COMPOSE_FILE:-compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml:compose.camera.yml}"
+COMPOSE_FILE="${COMPOSE_FILE:-compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml}"
 
 IDP_URL="${IDP_URL:-http://auth.tolo.localhost}"
 GATEWAY_URL="${GATEWAY_URL:-http://localhost:18090}"
 BRIDGE_URL="${BRIDGE_URL:-http://localhost:8787}"
 FIRESTORE_URL="${FIRESTORE_URL:-http://localhost:8081}"
 AUTH_URL="${AUTH_URL:-http://localhost:9099}"
-WEB_URL="${WEB_URL:-http://localhost:13000}"
-WEB_HOST="${WEB_HOST:-test.localhost:13000}"
+ROOT_URL="${ROOT_URL:-http://tolo.localhost}"
+TENANT_URL="${TENANT_URL:-http://test.tolo.localhost}"
+SESSION_COOKIE='__Host-tolo.session_token'
 
 TENANT_ID="${TOLO_TENANT_ID:-0123456789abcdef}"
 EVENT_ID="${TOLO_EVENT_ID:-fedcba9876543210}"
@@ -33,7 +33,6 @@ IDP_CLIENT_SECRET="${IDP_CLIENT_SECRET:-${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:-con
 IDP_REDIRECT_URI="${IDP_REDIRECT_URI:-http://tolo.localhost/api/auth/callback/tolo-idp}"
 IDP_USERNAME="${IDP_USERNAME:-user-123}"
 IDP_PASSWORD="${IDP_PASSWORD:-password}"
-IDP_RESOURCE_HOST="${IDP_RESOURCE_HOST:-api.example.com}"
 CONNECTION_CLIENT_ID="${CONNECTION_CLIENT_ID:-observation-connection}"
 WEB_AUTH_DB_USER="${WEB_AUTH_DB_USER:-tolo_web_auth}"
 WEB_AUTH_DB_NAME="${WEB_AUTH_DB_NAME:-tolo_web_auth}"
@@ -54,8 +53,10 @@ compose() {
     (cd "${repo_dir}" && docker compose -p "${PROJECT}" "${compose_args[@]}" "$@")
 }
 
+jar_dir="$(mktemp -d)"
 status=''
 body=''
+location=''
 
 die() {
     printf 'camera-e2e: %s\n' "$*" >&2
@@ -86,17 +87,83 @@ call() {
     printf '  HTTP %s\n' "${status}"
 }
 
-call_redirect() {
+url_host() {
+    printf '%s' "$1" | sed -E 's#^[a-z]+://([^/]+).*#\1#'
+}
+
+cookie_header() {
+    local file="${jar_dir}/$1"
+    [ -s "${file}" ] || return 0
+    awk -F '\t' '{ printf "%s%s=%s", (NR > 1 ? "; " : ""), $1, $2 }' "${file}"
+}
+
+cookie_value() {
+    local file="${jar_dir}/$1"
+    [ -s "${file}" ] || return 0
+    awk -F '\t' -v n="$2" '$1 == n { print $2 }' "${file}"
+}
+
+set_cookie() {
+    local file="${jar_dir}/$1"
+    touch "${file}"
+    awk -F '\t' -v n="$2" '$1 != n' "${file}" > "${file}.tmp"
+    mv "${file}.tmp" "${file}"
+    [ -z "$3" ] || printf '%s\t%s\n' "$2" "$3" >> "${file}"
+}
+
+store_cookies() {
+    local host="$1" line pair value
+    while IFS= read -r line; do
+        pair="${line%%;*}"
+        value="${pair#*=}"
+        if printf '%s' "${line}" | grep -qiE 'max-age=0|expires=thu, 01 jan 1970'; then
+            value=''
+        fi
+        set_cookie "${host}" "${pair%%=*}" "${value}"
+    done < <(printf '%s\n' "$2" | tr -d '\r' | sed -n 's/^[Ss][Ee][Tt]-[Cc][Oo][Oo][Kk][Ii][Ee]: //p')
+}
+
+request() {
     local method="$1" url="$2"
     shift 2
-    local response
-    response="$(curl -sS --connect-timeout 3 --max-time 20 -X "${method}" -D - -o /dev/null -w $'\n%{http_code}' "$@" "${url}")" \
-        || die "request failed: ${method} ${url}"
-    status="${response##*$'\n'}"
-    body=""
-    last_headers="${response%$'\n'*}"
-    location="$(printf '%s' "${last_headers}" | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }' | tail -1)"
-    printf '  HTTP %s\n' "${status}"
+    local host cookies headers_file body_file headers
+    host="$(url_host "${url}")"
+    cookies="$(cookie_header "${host}")"
+    headers_file="$(mktemp)"
+    body_file="$(mktemp)"
+    local args=(-sS --connect-timeout 3 --max-time 20 -X "${method}" -D "${headers_file}" -o "${body_file}" -w '%{http_code}')
+    [ -z "${cookies}" ] || args+=(-H "Cookie: ${cookies}")
+    if ! status="$(curl "${args[@]}" "$@" "${url}")"; then
+        rm -f "${headers_file}" "${body_file}"
+        die "request failed: ${method} ${url%%\?*}"
+    fi
+    headers="$(cat "${headers_file}")"
+    body="$(cat "${body_file}")"
+    rm -f "${headers_file}" "${body_file}"
+    store_cookies "${host}" "${headers}"
+    location="$(printf '%s\n' "${headers}" | tr -d '\r' | awk 'tolower($1) == "location:" { print $2 }' | tail -1)"
+    case "${location}" in
+        /*) location="$(printf '%s' "${url}" | sed -E 's#^([a-z]+://[^/]+).*#\1#')${location}" ;;
+    esac
+    printf '  %s %s -> %s %s\n' "${method}" "${url%%\?*}" "${status}" "${location%%\?*}"
+}
+
+follow() {
+    local hops=0
+    while :; do
+        case "${status}" in 301|302|303|307|308) ;; *) return 0 ;; esac
+        case "${location}" in *"/login?challenge="*) return 0 ;; esac
+        hops=$((hops + 1))
+        [ "${hops}" -le 20 ] || die "too many redirects, last: ${location%%\?*}"
+        request GET "${location}"
+    done
+}
+
+rpc() {
+    request POST "${TENANT_URL}/rpc/$1" \
+        -H 'Content-Type: application/json' \
+        -H 'x-csrf-token: orpc' \
+        -d "$(jq -nc --argjson input "$2" '{json: $input}')"
 }
 
 expect_status() {
@@ -154,76 +221,57 @@ wait_for_http() {
     die "${label} did not become ready: ${url}"
 }
 
-login_challenge_from_location() {
-    printf '%s' "$1" | sed -n 's/.*[?&]challenge=\([^&]*\).*/\1/p'
-}
+idp_login() {
+    local challenge
+    challenge="$(printf '%s' "${location}" | sed -n 's/.*[?&]challenge=\([^&]*\).*/\1/p')"
+    [ -n "${challenge}" ] || return 0
 
-idp_complete_challenge_with_cookie_file() {
-    local cookies="$1" login_challenge
-    login_challenge="$(login_challenge_from_location "${location}")"
-    [ -n "${login_challenge}" ] || return 0
-
-    call_redirect POST "${IDP_URL}/api/login" \
+    request POST "${IDP_URL}/api/login" \
         -H 'Content-Type: application/json' \
-        -b "${cookies}" -c "${cookies}" \
-        --data "$(jq -nc --arg u "${IDP_USERNAME}" --arg p "${IDP_PASSWORD}" --arg c "${login_challenge}" \
+        -H "Origin: ${ROOT_URL}" \
+        --data "$(jq -nc --arg u "${IDP_USERNAME}" --arg p "${IDP_PASSWORD}" --arg c "${challenge}" \
             '{username: $u, password: $p, challenge: $c}')"
     expect_status 200 'IdP login'
 
-    call_redirect GET "${IDP_URL}/oauth2/authorize?challenge=${login_challenge}" \
-        -b "${cookies}" -c "${cookies}"
+    request GET "${IDP_URL}/oauth2/authorize?challenge=${challenge}"
     expect_status 302 'IdP authorize resume'
     [ -n "${location}" ] || die 'IdP authorize resume returned no Location'
 }
 
-idp_login() {
-    local cookies="$1" verifier challenge
-    verifier="$(openssl rand 32 | openssl base64 -A | tr '+/' '-_' | tr -d '=')"
-    challenge="$(printf '%s' "${verifier}" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')"
-
-    call_redirect GET "${IDP_URL}/oauth2/authorize" -b "${cookies}" -c "${cookies}" -G \
-        --data-urlencode 'response_type=code' \
-        --data-urlencode "client_id=${IDP_CLIENT_ID}" \
-        --data-urlencode "redirect_uri=${IDP_REDIRECT_URI}" \
-        --data-urlencode 'scope=openid tenant.read' \
-        --data-urlencode 'state=login' \
-        --data-urlencode 'nonce=login' \
-        --data-urlencode "resource=https://${IDP_RESOURCE_HOST}/tenants/${TENANT_ID}" \
-        --data-urlencode "code_challenge=${challenge}" \
-        --data-urlencode 'code_challenge_method=S256'
-    expect_status 302 'IdP login authorize'
-    [ -n "${location}" ] || die 'IdP login authorize returned no Location'
-    idp_complete_challenge_with_cookie_file "${cookies}"
+bff_login() {
+    request GET "${TENANT_URL}/auth/login?return=%2Fmanagement"
+    follow
+    idp_login
+    follow
+    [ -n "$(cookie_value "$(url_host "${TENANT_URL}")" "${SESSION_COOKIE}")" ] \
+        || die 'the staff login set no session cookie on the tenant host'
+    printf '  staff session cookie stored for %s\n' "$(url_host "${TENANT_URL}")"
 }
 
 authorize_connection() {
-    local cookies="$1" page_id="$2"
-    local web_url="${3:-$WEB_URL}" web_host="${4:-$WEB_HOST}"
-    local return_path="/event/${EVENT_ID}/observation"
-    local return_encoded
-    return_encoded="$(jq -rn --arg v "${return_path}" '$v|@uri')"
+    local page_id="$1"
 
-    call_redirect GET "${web_url}/api/auth/connection/start?eventId=${EVENT_ID}&pageEdgeDeviceId=${page_id}&return=${return_encoded}" \
-        -H "Host: ${web_host}" -b "${cookies}" -c "${cookies}"
+    request GET "${TENANT_URL}/api/auth/connection/start" -G \
+        --data-urlencode "eventId=${EVENT_ID}" \
+        --data-urlencode "pageEdgeDeviceId=${page_id}" \
+        --data-urlencode "return=/event/${EVENT_ID}/observation"
     expect_status 302 'BFF connection start'
-    [ -n "${location}" ] || die 'BFF connection start returned no Location'
-    printf '  BFF connection start redirected to %s\n' "${location}"
+    case "${location}" in
+        "${IDP_URL}/oauth2/authorize?"*) ;;
+        *) die "BFF connection start did not redirect to the IdP: ${location%%\?*}" ;;
+    esac
 
-    local authorize_path
-    authorize_path="$(printf '%s' "${location}" | sed -E 's#^[a-z]+://[^/]+##')"
-    call_redirect GET "${IDP_URL}${authorize_path}" -b "${cookies}" -c "${cookies}"
+    request GET "${location}"
     expect_status 302 'IdP connection authorize'
     [ -n "${location}" ] || die 'IdP connection authorize returned no Location'
-    idp_complete_challenge_with_cookie_file "${cookies}"
-    printf '  IdP authorize redirected to %s\n' "${location}"
+    idp_login
 
-    local callback_path code state
-    callback_path="$(printf '%s' "${location}" | sed -E 's#^[a-z]+://[^/]+##')"
-    code="$(printf '%s' "${callback_path}" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p')"
-    state="$(printf '%s' "${callback_path}" | sed -n 's/.*[?&]state=\([^&]*\).*/\1/p')"
+    local code state
+    code="$(printf '%s' "${location}" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p')"
+    state="$(printf '%s' "${location}" | sed -n 's/.*[?&]state=\([^&]*\).*/\1/p')"
     [ -n "${code}" ] && [ -n "${state}" ] || die "IdP authorize returned no code/state: ${location}"
 
-    call_redirect GET "${WEB_URL}${callback_path}" -H "Host: ${WEB_HOST}" -b "${cookies}" -c "${cookies}"
+    request GET "${location}"
     expect_status 302 'BFF connection callback'
     printf '%s' "${location}" | grep -q 'cameraConnection=authorized' \
         || die "the BFF connection callback did not report an authorized delegation: ${location}"
@@ -237,14 +285,14 @@ db_count() {
 wait_for_web() {
     local attempt code
     for attempt in $(seq 1 90); do
-        code="$(curl -sS --connect-timeout 3 --max-time 20 -o /dev/null -w '%{http_code}' -H "Host: ${WEB_HOST}" "${WEB_URL}/" 2>/dev/null || true)"
+        code="$(curl -sS --connect-timeout 3 --max-time 20 -o /dev/null -w '%{http_code}' "${TENANT_URL}/" 2>/dev/null || true)"
         if [ "${code}" != "000" ] && [ "${code}" -lt 500 ]; then
             printf '  web ready (HTTP %s)\n' "${code}"
             return 0
         fi
         sleep 2
     done
-    die "tolo-web did not become ready: ${WEB_URL}"
+    die "tolo-web did not become ready: ${TENANT_URL}"
 }
 
 add_point() {
@@ -273,53 +321,14 @@ preflight() {
     if docker ps --format '{{.Names}}' | grep -qx 'tolo-fakeidp'; then
         die 'the fake IdP is running; run `task fakeidp:down` first'
     fi
-    [ -n "${NPM_TOKEN:-}" ] || die 'NPM_TOKEN is required to build tolo-web'
-}
-
-build_image() {
-    local env_name="$1" tag="$2" directory="$3"
-    shift 3
-    if [ -n "${!env_name:-}" ]; then
-        log "using ${env_name}=${!env_name}"
-        return 0
-    fi
-    [ -d "${directory}" ] ||
-        die "missing source for ${env_name}: ${directory}; set ${env_name} to a built image"
-    log "building ${tag} from ${directory}"
-    docker build -t "${tag}" "$@" "${directory}"
-    export "${env_name}=${tag}"
-}
-
-build_images() {
-    build_image TOLO_GATEWAY_IMAGE tolo-service-gateway:camera-e2e "${workspace_dir}/tolo-service-gateway"
-    build_image TOLO_OBS_IMAGE tolo-observation:camera-e2e "${workspace_dir}/tolo-observation"
-    build_image TOLO_OBS_MIGRATE_IMAGE tolo-observation-migrate:camera-e2e "${workspace_dir}/tolo-observation" --target migrate
-    build_image TOLO_EDGE_BRIDGE_IMAGE tolo-edge-bridge:camera-e2e "${workspace_dir}/tolo-edge-bridge"
-    build_image TOLO_FIREBASE_EMULATOR_IMAGE tolo-firebase-emulator:camera-e2e "${repo_dir}/firebase-emulator"
-
-    if [ -z "${TOLO_WEB_IMAGE:-}" ]; then
-        grep -q 'COPY vendor ./vendor' "${workspace_dir}/tolo-web/Dockerfile" 2>/dev/null &&
-            die 'tolo-web/Dockerfile still copies the removed vendor directory; apply PR #586 or set TOLO_WEB_IMAGE'
-        build_image TOLO_WEB_IMAGE tolo-web:camera-e2e "${workspace_dir}/tolo-web" \
-            --secret id=npm_token,env=NPM_TOKEN
-    else
-        log "using TOLO_WEB_IMAGE=${TOLO_WEB_IMAGE}"
+    if [ -z "${TOLO_WEB_IMAGE:-}" ] && [ -z "${NPM_TOKEN:-}" ]; then
+        die 'set TOLO_WEB_IMAGE to a tolo-web image, or NPM_TOKEN to build it'
     fi
 }
 
-recreate_web() {
-    local staff_token="$1" event_token="$2"
-    TENANT_ACCESS_TOKEN="${staff_token}" \
-    GRAPH_ACCESS_TOKEN="${event_token}" \
-    OBSERVATION_ACCESS_TOKEN="${event_token}" \
-        compose up -d --no-deps --force-recreate web
-    wait_for_web
-}
-
-connection_cookies="$(mktemp)"
 cleanup() {
     local code=$?
-    rm -f "${connection_cookies}"
+    rm -rf "${jar_dir}"
     if [ "${KEEP_STACK:-0}" = "1" ]; then
         printf '\nkeeping the compose stack (KEEP_STACK=1): project=%s\n' "${PROJECT}"
         exit "${code}"
@@ -335,9 +344,8 @@ cd "${repo_dir}"
 printf 'camera-e2e: project=%s\n' "${PROJECT}"
 printf 'camera-e2e: compose=%s\n' "${COMPOSE_FILE}"
 
-step '0. build the camera images and start the real-IdP stack'
+step '0. start the real-IdP stack'
 preflight
-build_images
 compose down -v --remove-orphans >/dev/null 2>&1 || true
 compose up -d --wait \
     keygen server nats push-relay tenant-management \
@@ -365,7 +373,6 @@ printf '  tenant_access: token_use=tenant_access tenant_id=%s client_id=%s\n' "$
 printf '  event_access:  token_use=event_access event_id=%s scope=%s\n' "${EVENT_ID}" "$(claim "${event_token}" scope)"
 report_token="$(idp_token -s 'openid tenant.read events.report' -e "${EVENT_ID}")"
 [ -n "${report_token}" ] || die 'event_access with events.report is empty'
-recreate_web "${staff_token}" "${event_token}"
 
 step '2. register an observation page, its point, and a linked camera'
 call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevice" \
@@ -517,16 +524,11 @@ assert_missing_claim "${camera_custom_token}" session_id
 printf '  camera custom token: edge_device_id=%s session_id=absent\n' "${camera_id}"
 
 step '5. authorize the observation connection client and connect through the BFF'
-idp_login "${connection_cookies}"
-authorize_connection "${connection_cookies}" "${page_id}"
+bff_login
+authorize_connection "${page_id}"
 
-call POST "${WEB_URL}/rpc/signaling/requestCameraConnection" \
-    -H 'Content-Type: application/json' \
-    -H 'x-csrf-token: orpc' \
-    -H "Host: ${WEB_HOST}" \
-    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${camera_id}" '{
-        json: { eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c }
-    }')"
+rpc signaling/requestCameraConnection "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${camera_id}" \
+    '{eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c}')"
 expect_status 200 'BFF requestCameraConnection'
 connection_session_id="$(printf '%s' "${body}" | jq -r '.json.sessionId // empty')"
 connection_custom_token="$(printf '%s' "${body}" | jq -r '.json.firestoreToken // empty')"
@@ -545,13 +547,8 @@ printf '%s' "${connection_exchange_log}" | grep -q 'observation-connection' \
     || die "the IdP did not record a token exchange for ${CONNECTION_CLIENT_ID}: ${connection_exchange_log}"
 printf '  IdP log shows the connection client (%s) token exchange\n' "${CONNECTION_CLIENT_ID}"
 
-call POST "${WEB_URL}/rpc/signaling/requestCameraConnection" \
-    -H 'Content-Type: application/json' \
-    -H 'x-csrf-token: orpc' \
-    -H "Host: ${WEB_HOST}" \
-    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${unlinked_camera_id}" '{
-        json: { eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c }
-    }')"
+rpc signaling/requestCameraConnection "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${unlinked_camera_id}" \
+    '{eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c}')"
 expect_status 412 'BFF non-linked camera'
 printf '%s' "${body}" | jq -e '.json.data.code == "CAMERA_NOT_DELEGATED"' >/dev/null \
     || die 'non-linked camera did not return CAMERA_NOT_DELEGATED'
@@ -624,13 +621,8 @@ expect_status 200 'connection token writes a signal on its session'
 printf '  camera and connection tokens can write signals on the matching path\n'
 
 step '7. revoke the device authorization and the connection delegation'
-call POST "${WEB_URL}/rpc/camera/revokeDeviceAuthorization" \
-    -H 'Content-Type: application/json' \
-    -H 'x-csrf-token: orpc' \
-    -H "Host: ${WEB_HOST}" \
-    -d "$(jq -nc --arg e "${EVENT_ID}" --arg d "${camera_id}" '{
-        json: { eventId: $e, edgeDeviceId: $d }
-    }')"
+rpc camera/revokeDeviceAuthorization "$(jq -nc --arg e "${EVENT_ID}" --arg d "${camera_id}" \
+    '{eventId: $e, edgeDeviceId: $d}')"
 expect_status 200 'BFF camera.revokeDeviceAuthorization'
 printf '  revoked the device authorization for %s through the BFF\n' "${camera_id}"
 
@@ -649,26 +641,16 @@ printf '%s' "${body}" | jq -e '.error == "invalid_grant"' >/dev/null \
     || die 'the revoked camera refresh did not return invalid_grant'
 printf '  camera refresh returned invalid_grant\n'
 
-call POST "${WEB_URL}/rpc/signaling/requestCameraConnection" \
-    -H 'Content-Type: application/json' \
-    -H 'x-csrf-token: orpc' \
-    -H "Host: ${WEB_HOST}" \
-    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${camera_id}" '{
-        json: { eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c }
-    }')"
+rpc signaling/requestCameraConnection "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${camera_id}" \
+    '{eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c}')"
 expect_not_status 200 'BFF requestCameraConnection after revoke'
 printf '%s' "${body}" | grep -q 'CONNECTION_AUTHORIZATION_REQUIRED' \
     || die "the BFF did not require reauthorization after revoke: ${body}"
 printf '  camera connection failed until reauthorization\n'
 
-authorize_connection "${connection_cookies}" "${page_id}"
-call POST "${WEB_URL}/rpc/signaling/requestCameraConnection" \
-    -H 'Content-Type: application/json' \
-    -H 'x-csrf-token: orpc' \
-    -H "Host: ${WEB_HOST}" \
-    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${camera_id}" '{
-        json: { eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c }
-    }')"
+authorize_connection "${page_id}"
+rpc signaling/requestCameraConnection "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${camera_id}" \
+    '{eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c}')"
 expect_status 200 'BFF requestCameraConnection after reauthorization'
 reauthorized_session_id="$(printf '%s' "${body}" | jq -r '.json.sessionId // empty')"
 reauthorized_custom_token="$(printf '%s' "${body}" | jq -r '.json.firestoreToken // empty')"

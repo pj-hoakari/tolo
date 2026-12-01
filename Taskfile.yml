@@ -79,9 +79,9 @@ tasks:
             - ./scripts/gateway-log-token-check.sh
 
     camera:e2e:
-        desc: Run the ESP32 camera authorization e2e on the real-IdP stack. Build camera images per TOLO_*_IMAGE.
+        desc: Run the ESP32 camera authorization e2e on the real-IdP stack. Pass TOLO_WEB_IMAGE, or NPM_TOKEN to build tolo-web.
         env:
-            COMPOSE_FILE: compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml:compose.camera.yml
+            COMPOSE_FILE: compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml
             COMPOSE_PROJECT_NAME: tolo-camera-e2e
             TOLO_OWNER_SUB: 71c68dc1-2c72-45ac-a191-1c47c1551011
         cmds:
@@ -90,7 +90,7 @@ tasks:
     camera:down:
         desc: Stop the camera e2e stack. Pass -- -v to also delete the volumes.
         env:
-            COMPOSE_FILE: compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml:compose.camera.yml
+            COMPOSE_FILE: compose.yml:compose.tm.yml:compose.idp.yml:compose.obs.yml:compose.edge.yml:compose.web.yml:compose.idp-web.yml
             COMPOSE_PROJECT_NAME: tolo-camera-e2e
         cmds:
             - docker compose down --remove-orphans {{.CLI_ARGS}}
