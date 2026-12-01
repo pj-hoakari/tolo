@@ -31,7 +31,7 @@ EVENT_ID="${TOLO_EVENT_ID:-fedcba9876543210}"
 IDP_CLIENT_ID="${IDP_CLIENT_ID:-console-ui}"
 IDP_CLIENT_SECRET="${IDP_CLIENT_SECRET:-${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:-console-secret}}"
 IDP_REDIRECT_URI="${IDP_REDIRECT_URI:-http://tolo.localhost/api/auth/callback/tolo-idp}"
-IDP_USERNAME="${IDP_USERNAME:-user-owner}"
+IDP_USERNAME="${IDP_USERNAME:-user-123}"
 IDP_PASSWORD="${IDP_PASSWORD:-password}"
 IDP_RESOURCE_HOST="${IDP_RESOURCE_HOST:-api.example.com}"
 CONNECTION_CLIENT_ID="${CONNECTION_CLIENT_ID:-observation-connection}"
@@ -307,19 +307,6 @@ build_images() {
     fi
 }
 
-seed_camera_user() {
-    local sub
-    sub="$(IDP_BASE_URL="${IDP_URL}" \
-        IDP_TENANT_ID="${TENANT_ID}" \
-        IDP_USERNAME="${IDP_USERNAME}" \
-        IDP_PASSWORD="${IDP_PASSWORD}" \
-            "${script_dir}/idp-signup.sh")" || die 'idp-signup.sh failed'
-    sub="$(printf '%s' "${sub}" | tail -1 | tr -d '[:space:]')"
-    [ -n "${sub}" ] || die 'idp-signup.sh returned no sub'
-    printf '  camera user sub=%s\n' "${sub}"
-    TOLO_OWNER_SUB="${sub}" compose run --rm tenant-management-seed >/dev/null
-}
-
 recreate_web() {
     local staff_token="$1" event_token="$2"
     TENANT_ACCESS_TOKEN="${staff_token}" \
@@ -363,8 +350,7 @@ wait_for_http "${FIRESTORE_URL}/" 'firestore emulator'
 wait_for_http "${AUTH_URL}/" 'auth emulator'
 wait_for_web
 
-step '1. create the fixed-tenant user, seed Tenant Management, and get tokens'
-seed_camera_user
+step '1. get tokens as the IdP seed user'
 staff_token="$(idp_token -s 'openid tenant.read events.read events.manage')"
 [ -n "${staff_token}" ] || die 'tenant_access is empty'
 event_token="$(idp_token -s 'openid tenant.read events.read events.manage' -e "${EVENT_ID}")"
