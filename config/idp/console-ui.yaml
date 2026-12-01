@@ -45,7 +45,6 @@ spring:
             registration:
               redirect-uris:
                 - http://tolo.localhost/api/auth/connection/callback
-                - http://localhost:13000/api/auth/connection/callback
 
 tolo-idp:
   clients:
