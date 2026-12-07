@@ -147,7 +147,7 @@ Web から使うテナントとイベントは固定してある
 seed は何度実行しても同じ結果になる  
 Web の URL のホストにはサブドメインを使い、固定のテナントは `<TOLO_TENANT_SUBDOMAIN>.localhost`（既定は `test.localhost`）で開く  
 サブドメインは Tenant Management が持ち、匿名の `ResolveTenantSubdomain` でテナントの ID に引ける  
-SQL は固定した tolo-tenant-management のコミット（`6a37d86`）のスキーマに合わせて書いてあるので、そのコミットを変えるときは SQL も直す
+SQL は固定した tolo-tenant-management のコミット（`cb85eac`）のスキーマに合わせて書いてあるので、そのコミットを変えるときは SQL も直す
 
 ## 招待の受諾
 
@@ -187,7 +187,7 @@ IdP は `compose.idp.yml` で固定した公開イメージを使う。カメラ
 ```bash
 task down
 task fakeidp:down
-TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-bc652f7 task camera:e2e
+TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-323cd64 task camera:e2e
 ```
 
 実物の IdP は ingress の 80 番と、固定名のネットワーク `tolo-idp` を使う
@@ -237,7 +237,7 @@ BFF のセッションは、実物の IdP へのログインで作る。セッ�
 ```bash
 task down
 task fakeidp:down
-TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-bc652f7 task machine:e2e
+TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-323cd64 task machine:e2e
 ```
 
 `TOLO_WEB_IMAGE` を渡さないときは、`compose.web.yml` の固定コミットから `NPM_TOKEN` でビルドする

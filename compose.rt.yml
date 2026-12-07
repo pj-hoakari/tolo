@@ -12,10 +12,10 @@ services:
             - realtime-firebase
 
     realtime:
-        image: ${TOLO_RT_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime:sha-1b75f5d}
+        image: ${TOLO_RT_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime:sha-af064ee}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-realtime.git#1b75f5dca7b1134e7b2ea4b0a3cdd222ec60497f
+            context: https://github.com/pj-hoakari/tolo-realtime.git#af064ee26031d9f36bf99d351b035ae01f369f43
         environment:
             DATABASE_URL: postgres://realtime-db:5432/realtime?sslmode=disable&user=realtime&password=${TOLO_RT_DB_PASSWORD:-realtime}
             FIRESTORE_PROJECT_ID: demo-tolo
@@ -36,10 +36,10 @@ services:
                 condition: service_started
 
     realtime-migrate:
-        image: ${TOLO_RT_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime-migrate:sha-1b75f5d}
+        image: ${TOLO_RT_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime-migrate:sha-af064ee}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-realtime.git#1b75f5dca7b1134e7b2ea4b0a3cdd222ec60497f
+            context: https://github.com/pj-hoakari/tolo-realtime.git#af064ee26031d9f36bf99d351b035ae01f369f43
             target: migrate
         command:
             - -database
