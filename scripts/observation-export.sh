@@ -98,10 +98,10 @@ SELECT json_build_object(
         FROM observation_points p
         WHERE p.edge_device_id = d.id
     ), '[]'),
-    'linkedObservationPointId', (
-        SELECT p.observation_point_id
+    'linkedObservationPageEdgeDeviceId', (
+        SELECT p.edge_device_id
         FROM camera_links l
-        JOIN observation_points p ON p.id = l.observation_point_id
+        JOIN edge_devices p ON p.id = l.observation_page_edge_device_id
         WHERE l.camera_edge_device_id = d.id
     )
 )

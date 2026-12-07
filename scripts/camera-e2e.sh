@@ -374,7 +374,7 @@ printf '  event_access:  token_use=event_access event_id=%s scope=%s\n' "${EVENT
 report_token="$(idp_token -s 'openid tenant.read events.report' -e "${EVENT_ID}")"
 [ -n "${report_token}" ] || die 'event_access with events.report is empty'
 
-step '2. register an observation page, its point, and a linked camera'
+step '2. register an observation page and link a camera to it'
 call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevice" \
     -H 'Content-Type: application/json' \
     -H "Authorization: Bearer ${event_token}" \
@@ -385,31 +385,31 @@ call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevi
 expect_status 200 'RegisterEdgeDevice(page)'
 page_id="$(printf '%s' "${body}" | jq -r '.device.edgeDeviceId')"
 [ -n "${page_id}" ] && [ "${page_id}" != "null" ] || die 'page edge_device_id is empty'
-add_point "${page_id}" camera-e2e-point
-point_id="$(printf '%s' "${body}" | jq -r '.point.observationPointId')"
-add_point "${page_id}" camera-e2e-other-point
-[ -n "${point_id}" ] && [ "${point_id}" != "null" ] || die 'observation point is empty'
-printf '  page edge_device_id=%s observation point=%s\n' "${page_id}" "${point_id}"
+printf '  page edge_device_id=%s (observation points=0)\n' "${page_id}"
 
 call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevice" \
     -H 'Content-Type: application/json' \
     -H "Authorization: Bearer ${event_token}" \
-    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${point_id}" '{
+    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" '{
         eventId: $e,
         name: "camera-e2e-camera",
         kind: "EDGE_DEVICE_KIND_CAMERA",
-        linkedObservationPointId: $p
+        linkedObservationPageEdgeDeviceId: $p
     }')"
 expect_status 200 'RegisterEdgeDevice(camera)'
 camera_id="$(printf '%s' "${body}" | jq -r '.device.edgeDeviceId')"
 [ -n "${camera_id}" ] && [ "${camera_id}" != "null" ] || die 'camera edge_device_id is empty'
-printf '%s' "${body}" | jq -e --arg c "${camera_id}" '
+printf '%s' "${body}" | jq -e --arg c "${camera_id}" --arg p "${page_id}" '
     .device.kind == "EDGE_DEVICE_KIND_CAMERA"
     and (.device.observationPoints // [] | length) == 0
     and (.device.observationPagePath // "") == ""
     and .device.edgeDeviceId == $c
-' >/dev/null || die 'the camera was not registered as a camera without observation points'
-printf '  camera edge_device_id=%s (kind=CAMERA, observation points=0)\n' "${camera_id}"
+    and (.device.cameraLinks | any(.cameraEdgeDeviceId == $c and .observationPageEdgeDeviceId == $p))
+' >/dev/null || die 'the camera was not registered as a camera linked to the observation page'
+printf '  camera edge_device_id=%s (kind=CAMERA, linked page=%s)\n' "${camera_id}" "${page_id}"
+
+add_point "${page_id}" camera-e2e-point
+add_point "${page_id}" camera-e2e-other-point
 
 call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevice" \
     -H 'Content-Type: application/json' \
@@ -420,16 +420,14 @@ call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevi
     }')"
 expect_status 200 'RegisterEdgeDevice(other page)'
 other_page_id="$(printf '%s' "${body}" | jq -r '.device.edgeDeviceId')"
-add_point "${other_page_id}" camera-e2e-other-page-point
-other_page_point_id="$(printf '%s' "${body}" | jq -r '.point.observationPointId')"
 call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevice" \
     -H 'Content-Type: application/json' \
     -H "Authorization: Bearer ${event_token}" \
-    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${other_page_point_id}" '{
+    -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${other_page_id}" '{
         eventId: $e,
         name: "camera-e2e-unlinked-camera",
         kind: "EDGE_DEVICE_KIND_CAMERA",
-        linkedObservationPointId: $p
+        linkedObservationPageEdgeDeviceId: $p
     }')"
 expect_status 200 'RegisterEdgeDevice(unlinked camera)'
 unlinked_camera_id="$(printf '%s' "${body}" | jq -r '.device.edgeDeviceId')"
@@ -440,10 +438,10 @@ call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/ListEdgeDevices"
     -H "Authorization: Bearer ${event_token}" \
     -d "$(jq -nc --arg e "${EVENT_ID}" '{eventId: $e}')"
 expect_status 200 'ListEdgeDevices'
-printf '%s' "${body}" | jq -e --arg p "${page_id}" --arg c "${camera_id}" --arg point "${point_id}" '
+printf '%s' "${body}" | jq -e --arg p "${page_id}" --arg c "${camera_id}" '
     (.devices[] | select(.edgeDeviceId == $p)
         | .kind == "EDGE_DEVICE_KIND_OBSERVATION_PAGE"
-        and (.cameraLinks | any(.cameraEdgeDeviceId == $c and .observationPointId == $point)))
+        and (.cameraLinks | any(.cameraEdgeDeviceId == $c and .observationPageEdgeDeviceId == $p)))
     and (.devices[] | select(.edgeDeviceId == $c)
         | .kind == "EDGE_DEVICE_KIND_CAMERA"
         and (.observationPoints // [] | length) == 0)

@@ -202,7 +202,7 @@ TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-bc652f7 task camera:e2e
 確認する内容は次のとおりになる
 
 1. 実物の IdP から、スタッフの `tenant_access` と `event_access` を Authorization Code + PKCE + Token Exchange で取る。これらは Gateway と IdP を直接呼ぶときに使う
-2. Observation に観測ページ端末と観測点を登録し、`kind=CAMERA` の端末を観測点に紐づける。カメラが観測点を持たず、`ListEdgeDevices` が紐づけを返すことを確かめる
+2. Observation に観測ページ端末を登録し、`kind=CAMERA` の端末を観測ページに紐づける。観測点を持たないページにもカメラを登録でき、カメラが観測点を持たず、`ListEdgeDevices` が観測ページとの紐づけを返すことを確かめる
 3. `esp-camera` の Device Authorization を開始して `authorization_pending` を確かめ、IdP の BFF エンドポイントで承認する。得た `event_access` が `events.stream` と `edge_device_id` を持つことを確かめる
 4. カメラのトークンで Edge Bridge の `IssueFirestoreToken` を呼び、カスタムトークンに `edge_device_id` があり `session_id` がないことを確かめる
 5. スタッフとして BFF にログインし、`observation-connection` に観測ページからの接続を認可する。そのセッションで tolo-web の `signaling.requestCameraConnection` を呼び、返るカスタムトークンがカメラの `edge_device_id` とセッションに束縛されていることを確かめる。紐づけのないカメラは Edge Bridge に届く前に拒否される
