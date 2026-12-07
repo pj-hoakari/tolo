@@ -25,10 +25,10 @@ services:
             - observation
 
     observation:
-        image: ${TOLO_OBS_IMAGE:-ghcr.io/pj-hoakari/tolo-observation:sha-bf6cef9}
+        image: ${TOLO_OBS_IMAGE:-ghcr.io/pj-hoakari/tolo-observation:sha-127aa0d}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-observation.git#bf6cef9a829a03a2fb3cec681a67c85dd8d92642
+            context: https://github.com/pj-hoakari/tolo-observation.git#127aa0d56c05f3ffbb1a17410e606ea3e7244974
         environment:
             DATABASE_URL: postgres://observation-db:5432/observation?sslmode=disable&user=observation&password=${TOLO_OBS_DB_PASSWORD:-observation}
             INTERNAL_JWKS_URL: http://server:8080/.well-known/jwks.json
@@ -50,10 +50,10 @@ services:
                 condition: service_started
 
     observation-migrate:
-        image: ${TOLO_OBS_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-observation-migrate:sha-bf6cef9}
+        image: ${TOLO_OBS_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-observation-migrate:sha-127aa0d}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-observation.git#bf6cef9a829a03a2fb3cec681a67c85dd8d92642
+            context: https://github.com/pj-hoakari/tolo-observation.git#127aa0d56c05f3ffbb1a17410e606ea3e7244974
             target: migrate
         command:
             - -database
