@@ -425,13 +425,13 @@ call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/RegisterEdgeDevi
     -H "Authorization: Bearer ${event_token}" \
     -d "$(jq -nc --arg e "${EVENT_ID}" --arg p "${other_page_id}" '{
         eventId: $e,
-        name: "camera-e2e-unlinked-camera",
+        name: "camera-e2e-other-page-camera",
         kind: "EDGE_DEVICE_KIND_CAMERA",
         linkedObservationPageEdgeDeviceId: $p
     }')"
-expect_status 200 'RegisterEdgeDevice(unlinked camera)'
-unlinked_camera_id="$(printf '%s' "${body}" | jq -r '.device.edgeDeviceId')"
-printf '  other page=%s unlinked camera=%s\n' "${other_page_id}" "${unlinked_camera_id}"
+expect_status 200 'RegisterEdgeDevice(other page camera)'
+other_page_camera_id="$(printf '%s' "${body}" | jq -r '.device.edgeDeviceId')"
+printf '  other page=%s other page camera=%s\n' "${other_page_id}" "${other_page_camera_id}"
 
 call POST "${GATEWAY_URL}/tolo.observation.v1.EdgeDeviceService/ListEdgeDevices" \
     -H 'Content-Type: application/json' \
@@ -545,19 +545,19 @@ printf '%s' "${connection_exchange_log}" | grep -q 'observation-connection' \
     || die "the IdP did not record a token exchange for ${CONNECTION_CLIENT_ID}: ${connection_exchange_log}"
 printf '  IdP log shows the connection client (%s) token exchange\n' "${CONNECTION_CLIENT_ID}"
 
-rpc signaling/requestCameraConnection "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${unlinked_camera_id}" \
+rpc signaling/requestCameraConnection "$(jq -nc --arg e "${EVENT_ID}" --arg p "${page_id}" --arg c "${other_page_camera_id}" \
     '{eventId: $e, pageEdgeDeviceId: $p, cameraEdgeId: $c}')"
 expect_status 412 'BFF non-linked camera'
 printf '%s' "${body}" | jq -e '.json.data.code == "CAMERA_NOT_DELEGATED"' >/dev/null \
     || die 'non-linked camera did not return CAMERA_NOT_DELEGATED'
 printf '  non-linked camera rejected before Edge Bridge (HTTP %s)\n' "${status}"
 
-call GET "${DOCUMENTS}/tenants/${TENANT_ID}/events/${EVENT_ID}/edgeDevices/${unlinked_camera_id}/sessions" \
+call GET "${DOCUMENTS}/tenants/${TENANT_ID}/events/${EVENT_ID}/edgeDevices/${other_page_camera_id}/sessions" \
     -H 'Authorization: Bearer owner'
-expect_status 200 'unlinked camera session lookup'
+expect_status 200 'other page camera session lookup'
 printf '%s' "${body}" | jq -e '(.documents // []) | length == 0' >/dev/null \
     || die 'the rejected non-linked camera still got an Edge Bridge session'
-printf '  unlinked camera has no Edge Bridge session\n'
+printf '  other page camera has no Edge Bridge session\n'
 
 step '6. Firebase Auth sign-in and Firestore reads/writes'
 call POST "${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=any" \

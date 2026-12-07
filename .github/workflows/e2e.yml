@@ -28,7 +28,7 @@ jobs:
 
             - name: Start services
               id: up
-              run: task up -- --no-build
+              run: task up
 
             - name: Start the fake IdP
               run: task fakeidp:up
