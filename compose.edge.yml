@@ -16,10 +16,10 @@ services:
             retries: 60
 
     edge-bridge:
-        image: ${TOLO_EDGE_BRIDGE_IMAGE:-ghcr.io/pj-hoakari/tolo-edge-bridge:sha-fb5207c}
+        image: ${TOLO_EDGE_BRIDGE_IMAGE:-ghcr.io/pj-hoakari/tolo-edge-bridge:sha-e1e8857}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-edge-bridge.git#fb5207c33da4c2d8454575b848649f5d3be6f74e
+            context: https://github.com/pj-hoakari/tolo-edge-bridge.git#e1e88574e3059865bb86e5a360d9f9f9e318263c
         environment:
             SERVER_ADDR: ":8787"
             FIRESTORE_PROJECT_ID: demo-tolo
