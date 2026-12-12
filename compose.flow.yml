@@ -1,9 +1,9 @@
 services:
     flow-control:
-        image: ${TOLO_FLOW_IMAGE:-ghcr.io/pj-hoakari/tolo-flow-control:sha-58f01fe}
+        image: ${TOLO_FLOW_IMAGE:-ghcr.io/pj-hoakari/tolo-flow-control:sha-11744fa}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-flow-control.git#58f01fe613effa5d8357f8c32c25d3371f0ec15f
+            context: https://github.com/pj-hoakari/tolo-flow-control.git#11744faec8f237ac15e652fd07b4c85a499982e1
         environment:
             TOLO_GRAPH_MAX_NODES: "60"
             TOLO_GRAPH_MAX_EDGES: "150"
