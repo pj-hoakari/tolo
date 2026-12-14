@@ -71,10 +71,11 @@ tasks:
     e2e:
         desc: Run the cross-service checks against the running services.
         cmds:
-            # Each check uses its own random tenant (or the read-only seed data), so
-            # they can run at the same time. The proposal runbook is the slow one:
-            # it waits for the Flow Control 5-minute stagnation window, so overlapping
-            # it with the other checks is what shortens the wall clock.
+            # The checks do not share mutable data: each creates its own random
+            # tenant, or uses the seed tenant read-only or for its own message and
+            # proposal records. The proposal runbook is the slow one: with the
+            # production defaults it waits for Flow Control's 5-minute stagnation
+            # window, so overlapping it with the other checks shortens the wall clock.
             - task: e2e:parallel
             # Grep the gateway log only after every request has been made.
             - ./scripts/gateway-log-token-check.sh

@@ -28,7 +28,9 @@ jobs:
             # production defaults; only this job shortens the window and the
             # observation cycle so the same assertions finish sooner.
             OBSERVATION_CYCLE_INTERVAL: 1s
-            FLOW_HIGH_STAGNATION_DURATION_MIN: "0"
+            # 0.1 minutes (6s) is still non-zero so the duration accumulation
+            # is exercised; 0 would make the threshold immediate.
+            FLOW_HIGH_STAGNATION_DURATION_MIN: "0.1"
             PROPOSAL_RUNBOOK: integration-proposal-fast.yml
             TOLO_OBS_IMAGE: ghcr.io/pj-hoakari/tolo-observation:sha-1995eb2
             TOLO_OBS_MIGRATE_IMAGE: ghcr.io/pj-hoakari/tolo-observation-migrate:sha-1995eb2
@@ -77,8 +79,8 @@ jobs:
                   exit 1
 
             # The individual checks run concurrently inside this task. The slow
-            # one waits for Flow Control's 5-minute stagnation window, so the
-            # other checks finish inside that window instead of before it.
+            # one is the proposal runbook; the other checks finish while it
+            # accumulates the shortened stagnation window.
             - name: Run the cross-service checks
               run: task e2e
 

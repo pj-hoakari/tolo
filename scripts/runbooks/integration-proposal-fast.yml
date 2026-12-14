@@ -1,3 +1,6 @@
+# E2E 用。integration-proposal.yml と同じ検証を短い間隔で行う。
+# 観測サイクルと停滞閾値を短縮したスタック（FLOW_HIGH_STAGNATION_DURATION_MIN=0.1 など）でのみ使う。
+# 検証内容を変えるときは integration-proposal.yml と揃える。
 desc: E2E 用に短い間隔で計測値を送り、迂回路の提案が optimization_results に保存されるまで待つ
 runners:
   idp: http://fakeidp:8080
