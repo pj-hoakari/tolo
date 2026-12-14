@@ -39,23 +39,16 @@ jobs:
             - name: Set up Task
               uses: go-task/setup-task@01a4adf9db2d14c1de7a560f09170b6e0df736aa # v2.1.0
 
-            # The build and the pulls are independent, so run them together.
-            # Pulling every image up front (including the runn image that used to
-            # be pulled in the middle of the checks) lets `task up` start at once.
-            - name: Build the Firebase Emulator and pull the service images
+            # The emulator build and the runn pull are independent. The other
+            # service images are left to `task up`, which pulls them in parallel
+            # with starting the containers; pulling them here only competes with
+            # the build for bandwidth.
+            - name: Build the Firebase Emulator and pull the runn image
               run: |
                   set -euo pipefail
-                  pull() {
-                    docker pull -q "$1" || { sleep 2; docker pull -q "$1"; }
-                  }
-                  export -f pull
-
                   docker compose build firebase-emulator &
                   build_pid=$!
-                  docker compose --profile runn config --images \
-                    | grep -v 'firebase-emulator$' \
-                    | sort -u \
-                    | xargs -r -n1 -P8 bash -c 'pull "$1"' _ &
+                  docker compose --profile runn pull --quiet runn &
                   pull_pid=$!
 
                   status=0
@@ -121,26 +114,8 @@ jobs:
                   test -n "${tag}"
                   echo "TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-${tag}" >> "${GITHUB_ENV}"
 
-            - name: Build the Firebase Emulator and pull the service images
-              run: |
-                  set -euo pipefail
-                  pull() {
-                    docker pull -q "$1" || { sleep 2; docker pull -q "$1"; }
-                  }
-                  export -f pull
-
-                  docker compose build firebase-emulator &
-                  build_pid=$!
-                  docker compose config --images \
-                    | grep -v 'firebase-emulator$' \
-                    | sort -u \
-                    | xargs -r -n1 -P8 bash -c 'pull "$1"' _ &
-                  pull_pid=$!
-
-                  status=0
-                  wait "${build_pid}" || status=$?
-                  wait "${pull_pid}" || status=$?
-                  exit "${status}"
+            - name: Build the Firebase Emulator
+              run: docker compose build firebase-emulator
 
             - name: Run the machine session e2e
               id: e2e
@@ -174,26 +149,8 @@ jobs:
                   test -n "${tag}"
                   echo "TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-${tag}" >> "${GITHUB_ENV}"
 
-            - name: Build the Firebase Emulator and pull the service images
-              run: |
-                  set -euo pipefail
-                  pull() {
-                    docker pull -q "$1" || { sleep 2; docker pull -q "$1"; }
-                  }
-                  export -f pull
-
-                  docker compose build firebase-emulator &
-                  build_pid=$!
-                  docker compose config --images \
-                    | grep -v 'firebase-emulator$' \
-                    | sort -u \
-                    | xargs -r -n1 -P8 bash -c 'pull "$1"' _ &
-                  pull_pid=$!
-
-                  status=0
-                  wait "${build_pid}" || status=$?
-                  wait "${pull_pid}" || status=$?
-                  exit "${status}"
+            - name: Build the Firebase Emulator
+              run: docker compose build firebase-emulator
 
             - name: Run the camera e2e
               id: e2e

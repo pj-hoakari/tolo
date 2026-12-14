@@ -40,8 +40,8 @@ steps:
     loop:
       count: vars.maxCycles
       until: current.steps.proposals.rows[0].count > 0
-      minInterval: 10
-      maxInterval: 10
+      minInterval: 5
+      maxInterval: 5
     include:
       path: integration-cycle.yml
       vars:

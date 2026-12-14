@@ -50,7 +50,7 @@ runbook は次の 4 つに分かれる
 | `integration-connection-state.yml` | スタッフ 1 人分のトークンを取り、Operation の `UpdateConnectionState` に接続状態を登録する |
 | `integration-cycle.yml` | 1 サイクル分の `Heartbeat` と `ReportMeasurements` を送り、提案を含む行を数える |
 | `integration-proposal.yml` | seed を実行し、スタッフの接続状態を登録し、cycle を 60 秒ずつ空けて繰り返し、提案を含む行が現れたら成功にする |
-| `integration-proposal-fast.yml` | E2E 用。同じ検証を 10 秒間隔で行う。観測サイクルと停滞閾値を短縮したスタックでのみ使う |
+| `integration-proposal-fast.yml` | E2E 用。同じ検証を 5 秒間隔で行う。観測サイクルと停滞閾値を短縮したスタックでのみ使う |
 
 `integration-proposal-fast.yml` は `.github/workflows/e2e.yml` の `e2e` job だけが使う  
 この job は `OBSERVATION_CYCLE_INTERVAL=1s` と `FLOW_HIGH_STAGNATION_DURATION_MIN=0` を設定し、停滞の確定に要する実時間を削る  
