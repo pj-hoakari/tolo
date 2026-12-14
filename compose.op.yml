@@ -25,10 +25,10 @@ services:
             - operation
 
     operation:
-        image: ${TOLO_OP_IMAGE:-ghcr.io/pj-hoakari/tolo-operation:sha-a9632d2}
+        image: ${TOLO_OP_IMAGE:-ghcr.io/pj-hoakari/tolo-operation:sha-6e6772d}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-operation.git#a9632d29789ed463426f4501cd7a2d90d6254657
+            context: https://github.com/pj-hoakari/tolo-operation.git#6e6772ddd241d25d6d96ba9cde840bdde5219bb4
         environment:
             DATABASE_URL: postgres://operation-db:5432/operation?sslmode=disable&user=operation&password=${TOLO_OP_DB_PASSWORD:-operation}
             INTERNAL_JWKS_URL: http://server:8080/.well-known/jwks.json
@@ -46,10 +46,10 @@ services:
                 condition: service_started
 
     operation-migrate:
-        image: ${TOLO_OP_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-operation-migrate:sha-a9632d2}
+        image: ${TOLO_OP_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-operation-migrate:sha-6e6772d}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-operation.git#a9632d29789ed463426f4501cd7a2d90d6254657
+            context: https://github.com/pj-hoakari/tolo-operation.git#6e6772ddd241d25d6d96ba9cde840bdde5219bb4
             target: migrate
         command:
             - -database
