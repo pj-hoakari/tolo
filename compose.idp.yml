@@ -46,7 +46,7 @@ services:
         restart: "no"
 
     idp:
-        image: ${TOLO_IDP_IMAGE:-ghcr.io/pj-hoakari/tolo-idp:0.6.1@sha256:1d199c709c150f6ed1a49cbaa371f6e79c82699dec28acf103cc6dd84456eb6e}
+        image: ${TOLO_IDP_IMAGE:-ghcr.io/pj-hoakari/tolo-idp:0.7.0@sha256:d76c56afda8a37a483fbb2a0ec36d4e52836784f79c0276305342f086d859910}
         environment:
             SPRING_PROFILES_ACTIVE: dev-native
             SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver

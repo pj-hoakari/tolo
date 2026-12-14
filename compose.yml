@@ -23,10 +23,10 @@ services:
         restart: "no"
 
     server:
-        image: ${TOLO_GATEWAY_IMAGE:-ghcr.io/pj-hoakari/tolo-service-gateway:sha-119ca8a}
+        image: ${TOLO_GATEWAY_IMAGE:-ghcr.io/pj-hoakari/tolo-service-gateway:sha-29ab035}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-service-gateway.git#119ca8ac78e063e935c06945029c6656825129cb
+            context: https://github.com/pj-hoakari/tolo-service-gateway.git#29ab035b33d2cb8ff26df76b815e298bbc2b8f14
             target: server
         environment:
             TOLO_GATEWAY_LISTENER_MODE: split
@@ -64,10 +64,10 @@ services:
             retries: 10
 
     push-relay:
-        image: ${TOLO_PUSH_RELAY_IMAGE:-ghcr.io/pj-hoakari/jetstream-http-push:sha-ef072ef}
+        image: ${TOLO_PUSH_RELAY_IMAGE:-ghcr.io/pj-hoakari/jetstream-http-push:sha-6be7d17}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/jetstream-http-push.git#ef072ef951b5d77c5d02fbe79e1d5ce81ed0b2fa
+            context: https://github.com/pj-hoakari/jetstream-http-push.git#6be7d1717da9aa26c5692b07edb60927c5cd61a0
         environment:
             NATS_URL: nats://nats:4222
             SUBSCRIPTIONS_FILE: /etc/jetstream-http-push/subscriptions.json
