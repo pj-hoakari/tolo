@@ -14,6 +14,9 @@ services:
             - flow-control
 
     observation:
+        environment:
+            OBSERVATION_CYCLE_INTERVAL: ${OBSERVATION_CYCLE_INTERVAL:-30s}
+            FLOW_HIGH_STAGNATION_DURATION_MIN: ${FLOW_HIGH_STAGNATION_DURATION_MIN:-5}
         depends_on:
             flow-control:
                 condition: service_started

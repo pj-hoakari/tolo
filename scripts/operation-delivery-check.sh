@@ -7,6 +7,7 @@ TENANT_ID="${TOLO_TENANT_ID:-0123456789abcdef}"
 EVENT_ID="${TOLO_EVENT_ID:-fedcba9876543210}"
 SENDER_SUB="${SENDER_SUB:-staff-sender}"
 SURGE_START="${SURGE_START:-0}"
+PROPOSAL_RUNBOOK="${PROPOSAL_RUNBOOK:-integration-proposal.yml}"
 FIRESTORE_BASE_URL="${FIRESTORE_BASE_URL:-http://localhost:8081}"
 FIREBASE_AUTH_BASE_URL="${FIREBASE_AUTH_BASE_URL:-http://localhost:9099}"
 
@@ -73,7 +74,7 @@ printf '%s' "${body}" | jq -e --arg m "${message_id}" 'any(.messages[]?; .messag
     || { printf 'ListStaffMessages did not return message %s\n' "${message_id}" >&2; exit 1; }
 
 printf '\n# 2. Observation reports a proposal; runn sets staff-online connected and staff-offline disconnected\n'
-docker compose --profile runn run --rm -T runn run --var "surgeStart:${SURGE_START}" integration-proposal.yml
+docker compose --profile runn run --rm -T runn run --var "surgeStart:${SURGE_START}" "${PROPOSAL_RUNBOOK}"
 
 printf '\n# 3. Observation called Operation through the internal listener\n'
 for procedure in RequestProposalDelivery RecordFeedbackValues; do

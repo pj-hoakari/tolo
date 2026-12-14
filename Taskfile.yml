@@ -71,11 +71,12 @@ tasks:
     e2e:
         desc: Run the cross-service checks against the running services.
         cmds:
-            - ./scripts/tenant-management-onboarding.sh
-            - ./scripts/tenant-subdomain-seed-check.sh
-            - ./scripts/graph-authoring-event-check.sh
-            - ./scripts/observation-measurement-check.sh
-            - task: e2e:concurrent
+            # Each check uses its own random tenant (or the read-only seed data), so
+            # they can run at the same time. The proposal runbook is the slow one:
+            # it waits for the Flow Control 5-minute stagnation window, so overlapping
+            # it with the other checks is what shortens the wall clock.
+            - task: e2e:parallel
+            # Grep the gateway log only after every request has been made.
             - ./scripts/gateway-log-token-check.sh
 
     camera:e2e:
@@ -104,9 +105,17 @@ tasks:
         cmds:
             - ./scripts/machine-session-e2e.sh
 
-    e2e:concurrent:
+    e2e:parallel:
         internal: true
         deps:
+            - task: e2e:script
+              vars: { SCRIPT: tenant-management-onboarding.sh }
+            - task: e2e:script
+              vars: { SCRIPT: tenant-subdomain-seed-check.sh }
+            - task: e2e:script
+              vars: { SCRIPT: graph-authoring-event-check.sh }
+            - task: e2e:script
+              vars: { SCRIPT: observation-measurement-check.sh }
             - task: e2e:script
               vars: { SCRIPT: operation-delivery-check.sh }
             - task: e2e:script
