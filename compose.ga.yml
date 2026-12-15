@@ -4,10 +4,10 @@ services:
             - graph-authoring
 
     graph-authoring:
-        image: ${TOLO_GA_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring:sha-e8e156c}
+        image: ${TOLO_GA_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring:sha-c935e91}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-graph-authoring.git#e8e156c00d95d6c6a918d8f760bc342f65ed969c
+            context: https://github.com/pj-hoakari/tolo-graph-authoring.git#c935e917431847ad595730852d3d8ac3165baef5
         environment:
             DATABASE_URL: postgres://graph-authoring-db:5432/graph_authoring?sslmode=disable&user=graph_authoring&password=${TOLO_GA_DB_PASSWORD:-graph_authoring}
             INTERNAL_JWKS_URL: http://server:8080/.well-known/jwks.json
@@ -24,10 +24,10 @@ services:
                 condition: service_started
 
     graph-authoring-migrate:
-        image: ${TOLO_GA_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring-migrate:sha-e8e156c}
+        image: ${TOLO_GA_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring-migrate:sha-c935e91}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-graph-authoring.git#e8e156c00d95d6c6a918d8f760bc342f65ed969c
+            context: https://github.com/pj-hoakari/tolo-graph-authoring.git#c935e917431847ad595730852d3d8ac3165baef5
             target: migrate
         command:
             - -database

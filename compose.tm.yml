@@ -4,10 +4,10 @@ services:
             - tenant-management
 
     tenant-management:
-        image: ${TOLO_TM_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management:sha-019dab0}
+        image: ${TOLO_TM_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management:sha-c2ad072}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-tenant-management.git#019dab02895f859a1d726278f68e6617b30946b7
+            context: https://github.com/pj-hoakari/tolo-tenant-management.git#c2ad0728e8dc1e1c20e1d4421e1685a16a201ba6
         environment:
             DATABASE_URL: postgres://tenant-management-db:5432/tenant_management?sslmode=disable&user=tenant_management&password=${TOLO_TM_DB_PASSWORD:-tenant_management}
             INTERNAL_JWKS_URL: http://server:8080/.well-known/jwks.json
@@ -21,10 +21,10 @@ services:
                 condition: service_started
 
     tenant-management-migrate:
-        image: ${TOLO_TM_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management-migrate:sha-019dab0}
+        image: ${TOLO_TM_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management-migrate:sha-c2ad072}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-tenant-management.git#019dab02895f859a1d726278f68e6617b30946b7
+            context: https://github.com/pj-hoakari/tolo-tenant-management.git#c2ad0728e8dc1e1c20e1d4421e1685a16a201ba6
             target: migrate
         command:
             - -database
