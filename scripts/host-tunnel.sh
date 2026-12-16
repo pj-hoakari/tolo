@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
-PID_FILE="${TUNNEL_PID_FILE:-/tmp/tolo-cloudflared.pid}"
-LOG_FILE="${TUNNEL_LOG:-$HOME/Library/Logs/tolo/cloudflared.log}"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+STATE_DIR="${TOLO_TUNNEL_STATE_DIR:-${ROOT_DIR}/.local}"
+PID_FILE="${TUNNEL_PID_FILE:-${STATE_DIR}/host-tunnel.pid}"
+LOG_FILE="${TUNNEL_LOG:-${STATE_DIR}/host-tunnel.log}"
 HOSTNAME_VALUE="${TUNNEL_HOSTNAME:-}"
 
 is_running() {
@@ -27,18 +30,25 @@ up() {
         return 1
     }
     rm -f "${PID_FILE}"
-    mkdir -p "$(dirname "${LOG_FILE}")"
+    mkdir -p "$(dirname "${PID_FILE}")" "$(dirname "${LOG_FILE}")"
     nohup cloudflared tunnel --no-autoupdate --loglevel info run >"${LOG_FILE}" 2>&1 &
     local pid=$!
     printf '%s\n' "${pid}" >"${PID_FILE}"
     for _ in $(seq 1 30); do
+        if ! kill -0 "${pid}" 2>/dev/null; then
+            break
+        fi
         if grep -q 'Registered tunnel connection' "${LOG_FILE}" 2>/dev/null; then
             printf 'cloudflared connected (pid %s)\n' "${pid}"
             return 0
         fi
         sleep 1
     done
+    kill "${pid}" 2>/dev/null || true
+    wait "${pid}" 2>/dev/null || true
+    rm -f "${PID_FILE}"
     printf 'cloudflared did not connect; see %s\n' "${LOG_FILE}" >&2
+    tail -20 "${LOG_FILE}" >&2 || true
     return 1
 }
 
