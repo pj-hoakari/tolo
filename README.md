@@ -11,6 +11,7 @@ Traffic Observation & Live Operations
 - Docker（Compose v2）
 - [Task](https://taskfile.dev)
 - `curl`・`jq`（トークンの発行と `task e2e` で使う）
+- `cloudflared`（`task local:up` と本番トンネルのタスクで使う。`mise install` で入る）
 - `NPM_TOKEN`（tolo-web のビルドで使う。作り方は [docs/setup-for-npm-package.md](docs/setup-for-npm-package.md)。`gh auth token` の値も使える）
 
 ## 起動
@@ -60,6 +61,8 @@ LOCAL_TUNNEL_HOSTNAME=tolo-local.example.com \
 LOCAL_TUNNEL_NAME=tolo-local \
 task local:up
 ```
+
+`LOCAL_TUNNEL_TOKEN` で指定する場合、ingress は Cloudflare 側のリモート設定になる。そのトンネルのホストから `http://localhost:18088`（`LOCAL_ORIGIN_PORT`）へ転送するよう設定する
 
 - ホスト名は 1 つだけで、パスで IdP・Gateway・Edge Bridge・Firebase エミュレータ・web に振り分ける
 - テナントのサブドメインは `LOCAL_TENANT_SUBDOMAIN` で指定する（既定はホスト名の先頭ラベル）
@@ -306,7 +309,7 @@ ingress がホストの 80 番を使うので、カメラの e2e のスタック
 | `task local:up` | 実物の IdP を含む全サービスを単一の HTTPS トンネルホストで起動する |
 | `task local:down` | ローカル HTTPS スタックとトンネルを止める。`task local:down -- -v` でボリュームも消す |
 | `task local:status` | ローカル HTTPS スタックとトンネルの状態と疎通を表示する |
-| `task local:logs` | ローカル HTTPS スタックのログを追う |
+| `task local:logs` | ローカル HTTPS スタックのログを追う。cloudflared のログはパスを表示する |
 | `task local:reset` | ローカル HTTPS スタックを止め、ボリュームと `.local/` を消す |
 | `task fakeidp:up` | fake IdP を起動する。`task up` の後に実行する |
 | `task fakeidp:down` | fake IdP を止める。発行したトークンは使えなくなる |

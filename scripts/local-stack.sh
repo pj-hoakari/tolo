@@ -305,6 +305,7 @@ preflight() {
 
 print_summary() {
     local scheme_host="$1"
+    local firebase_api_key="${LOCAL_FIREBASE_API_KEY:-demo-tolo-web}"
     cat <<EOF
 ready: ${scheme_host}/management
   web: ${scheme_host}/management
@@ -319,7 +320,7 @@ ready: ${scheme_host}/management
     firestore_emulator_host=${scheme_host}
     firebase_auth_emulator_host=${scheme_host}
     firebase_project_id=demo-tolo
-    firebase_api_key=demo-tolo-web
+    firebase_api_key=${firebase_api_key}
 
   service endpoints on loopback:
     gateway: http://127.0.0.1:${LOCAL_GATEWAY_PORT}
