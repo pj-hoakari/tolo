@@ -8,6 +8,8 @@
 	handle @edge {
 		reverse_proxy edge-bridge:8787 {
 			header_up Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
 		}
 	}
 
@@ -15,22 +17,32 @@
 	handle @gateway {
 		reverse_proxy server:8080 {
 			header_up Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
 		}
 	}
 
 	@firestore path /google.firestore.v1.Firestore/* /v1/*
 	handle @firestore {
-		reverse_proxy firebase-emulator:8080
+		reverse_proxy firebase-emulator:8080 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
+		}
 	}
 
 	@auth path /identitytoolkit.googleapis.com/* /securetoken.googleapis.com/* /emulator/*
 	handle @auth {
-		reverse_proxy firebase-emulator:9099
+		reverse_proxy firebase-emulator:9099 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
+		}
 	}
 
 	handle {
 		reverse_proxy web:3000 {
 			header_up Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
 		}
 	}
 }
