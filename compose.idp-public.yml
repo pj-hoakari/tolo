@@ -6,7 +6,9 @@ services:
             AUTH_IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
             AUTH_IDP_CLIENT_SECRET: ${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:?set TOLO_IDP_CONSOLE_UI_CLIENT_SECRET in .env}
             AUTH_IDP_CONNECTION_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
+            AUTH_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/connection/callback
             AUTH_IDP_MACHINE_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
+            AUTH_IDP_MACHINE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/machine/callback
             AUTH_RESOURCE_HOST: ${TOLO_RESOURCE_HOST:-api.example.com}
         ports: !override
             - "127.0.0.1:13000:3000"
@@ -50,6 +52,9 @@ services:
             TOLO_IDP_LOGIN_ERROR_PAGE_URL: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/error
             TOLO_IDP_CONSOLE_UI_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/callback/tolo-idp
             TOLO_IDP_CONSOLE_UI_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/logged-out
+            TOLO_IDP_EDGE_PAGE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/machine/callback
+            TOLO_IDP_EDGE_PAGE_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/logged-out
+            TOLO_IDP_OBSERVATION_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/connection/callback
             TOLO_IDP_CONSOLE_UI_CLIENT_SECRET: ${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:?set TOLO_IDP_CONSOLE_UI_CLIENT_SECRET in .env}
             TOLO_IDP_SEED_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
             TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET: ${TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET:?set TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET in .env}
