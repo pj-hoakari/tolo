@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 cd "$(dirname "$0")/.."
 
@@ -297,12 +297,29 @@ ready: ${scheme_host}/management
 EOF
 }
 
+on_startup_exit() {
+    local status=$?
+    trap - EXIT
+    if [ "${status}" -eq 0 ] || [ "${LOCAL_STARTUP_OK:-0}" = "1" ]; then
+        exit "${status}"
+    fi
+    printf 'local-stack: startup failed\n' >&2
+    if [ "${LOCAL_STARTED_TUNNEL:-0}" = "1" ]; then
+        stop_tunnel
+    fi
+    compose ps >&2 || true
+    exit "${status}"
+}
+
 cmd_up() {
     preflight
     mkdir -p "${LOCAL_STATE_DIR}"
     resolve_web_dir
 
-    local started_tunnel=0
+    LOCAL_STARTED_TUNNEL=0
+    LOCAL_STARTUP_OK=0
+    trap on_startup_exit EXIT
+
     local host=""
     if is_tunnel_running && [ -f "${LOCAL_ENV_FILE}" ]; then
         load_state_env
@@ -319,13 +336,18 @@ cmd_up() {
             host="$(printf '%s' "${host}" | tr '[:upper:]' '[:lower:]')"
             [[ "${host}" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] ||
                 die "LOCAL_TUNNEL_HOSTNAME is invalid: ${host}"
+            LOCAL_TENANT_SUBDOMAIN="$(derive_tenant_subdomain "${host}")"
             start_tunnel_named "${host}" >/dev/null
+            LOCAL_STARTED_TUNNEL=1
         else
+            if [ -n "${LOCAL_TENANT_SUBDOMAIN:-}" ]; then
+                derive_tenant_subdomain "localhost" >/dev/null
+            fi
             host="$(start_tunnel_quick)"
+            LOCAL_STARTED_TUNNEL=1
+            LOCAL_TENANT_SUBDOMAIN="$(derive_tenant_subdomain "${host}")"
         fi
-        started_tunnel=1
         LOCAL_PUBLIC_HOST="${host}"
-        LOCAL_TENANT_SUBDOMAIN="$(derive_tenant_subdomain "${host}")"
         save_state_env
     fi
 
@@ -334,15 +356,6 @@ cmd_up() {
     ensure_local_secrets
     save_state_env
     export_compose_env
-
-    on_error() {
-        printf 'local-stack: startup failed\n' >&2
-        if [ "${started_tunnel}" = "1" ]; then
-            stop_tunnel
-        fi
-        compose ps >&2 || true
-    }
-    trap on_error ERR
 
     if [ "${LOCAL_SKIP_BUILD:-0}" != "1" ]; then
         log "building tolo-web and firebase-emulator from ${LOCAL_WEB_DIR}"
@@ -356,7 +369,8 @@ cmd_up() {
     wait_http "https://${LOCAL_PUBLIC_HOST}/login" "web /login" "200 302 307"
     wait_http "http://127.0.0.1:${LOCAL_GATEWAY_PORT}/readyz" "gateway /readyz" "200"
 
-    trap - ERR
+    LOCAL_STARTUP_OK=1
+    trap - EXIT
     print_summary "https://${LOCAL_PUBLIC_HOST}"
 }
 
