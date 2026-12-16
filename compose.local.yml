@@ -63,7 +63,7 @@ services:
             - local
 
     idp:
-        image: ${LOCAL_IDP_IMAGE:-ghcr.io/pj-hoakari/tolo-idp:0.8.0}
+        image: ${LOCAL_IDP_IMAGE:-ghcr.io/pj-hoakari/tolo-idp:0.8.0@sha256:2c95fb3538ca45efd0dafeffbf25f9132f412beaa42be0a5383377e0663016ef}
         environment:
             SERVER_FORWARD_HEADERS_STRATEGY: framework
             TOLO_IDP_ISSUER: https://${LOCAL_PUBLIC_HOST:-localhost}

@@ -65,7 +65,7 @@ task local:up
 - テナントのサブドメインは `LOCAL_TENANT_SUBDOMAIN` で指定する（既定はホスト名の先頭ラベル）
 - Web の URL は `https://<ホスト>/management`、ログインは `user-123` / `password`
 - テスト用の固定テナントは `0123456789abcdef`、イベントは `fedcba9876543210`
-- `tolo-web` は既定で `../tolo-web` の作業ツリーからイメージをビルドする（`LOCAL_WEB_DIR` で変更、`LOCAL_SKIP_BUILD=1` と `LOCAL_WEB_IMAGE` でビルド省略可）
+- `tolo-web` は既定で `../tolo-web` の作業ツリーからイメージをビルドする（`LOCAL_WEB_DIR` で変更、`LOCAL_SKIP_BUILD=1` と `LOCAL_WEB_IMAGE` / `TOLO_WEB_IMAGE` でビルド省略可。`idp` も `LOCAL_IDP_IMAGE` / `TOLO_IDP_IMAGE` で差し替え可）
 - ローカルのサービスは 1 つのネットワーク `tolo-local` にまとめ、ホストのポートも既定スタックと重ならないものを使う
   - Gateway `127.0.0.1:18190`、Edge Bridge `127.0.0.1:18787`、Firestore `127.0.0.1:18181`、Firebase Auth `127.0.0.1:19199`、Emulator UI `127.0.0.1:14000`
 - 状態とログは `.local/` に保存する（`AUTH_SECRET` と IdP のクライアント secret は初回起動時に生成して `.local/env` に保存する）
@@ -151,7 +151,7 @@ Gateway は受け取った `traceparent` を引き継がないので、`web` の
 | `TOLO_EDGE_BRIDGE_IMAGE` | `edge-bridge` | ghcr に公開された tolo-edge-bridge のイメージ（タグで固定） |
 | `TOLO_FIREBASE_EMULATOR_IMAGE` | `firebase-emulator` | このリポジトリの `firebase-emulator/` からビルド |
 | `TOLO_WEB_IMAGE` | `web` | tolo-web の固定コミットからビルド |
-| `TOLO_IDP_IMAGE` | `idp`（`compose.idp.yml`） | ghcr の native ビルドの固定した版 |
+| `TOLO_IDP_IMAGE` | `idp`（`compose.idp.yml` / `compose.local.yml`） | ghcr の native ビルドの固定した版 |
 
 各サービスは、リリースで ghcr に公開されたイメージを `sha-<コミットの先頭 7 桁>` のタグで固定して使う  
 手元にそのタグのイメージがなければ、`docker compose up` が ghcr から取得する（`pull_policy: missing`）  
