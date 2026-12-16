@@ -34,6 +34,37 @@ task tokens
 fake IdP がネットワーク `tolo-idp` につながったままだと、そのネットワークを削除できない  
 ボリュームも消すときは `task down -- -v` を実行する
 
+## ローカル HTTPS スタック（単一オリジン）
+
+`task local:up` は、実物の IdP を含む全サービスを 1 つの HTTPS ホストの下で起動する  
+トンネルは既定で Cloudflare の Quick Tunnel（`*.trycloudflare.com`）を使い、URL を起動のたびに発行する  
+Quick Tunnel が使えない場合は、事前に作った名前付きトンネルを `LOCAL_TUNNEL_HOSTNAME` と `LOCAL_TUNNEL_NAME`（または `LOCAL_TUNNEL_ID` / `LOCAL_TUNNEL_TOKEN`）で指定できる
+
+```bash
+task local:up
+task local:status
+task local:down          # ボリュームも消すときは task local:down -- -v
+task local:reset         # ボリュームとトンネルの状態も消す
+```
+
+名前付きトンネルの例:
+
+```bash
+LOCAL_TUNNEL_HOSTNAME=tolo-local.example.com \
+LOCAL_TUNNEL_NAME=tolo-local \
+task local:up
+```
+
+- ホスト名は 1 つだけで、パスで IdP・Gateway・Edge Bridge・Firebase エミュレータ・web に振り分ける
+- テナントのサブドメインは `LOCAL_TENANT_SUBDOMAIN` で指定する（既定はホスト名の先頭ラベル）
+- Web の URL は `https://<ホスト>/management`、ログインは `user-123` / `password`
+- テスト用の固定テナントは `0123456789abcdef`、イベントは `fedcba9876543210`
+- `tolo-web` は既定で `../tolo-web` の作業ツリーからイメージをビルドする（`LOCAL_WEB_DIR` で変更、`LOCAL_SKIP_BUILD=1` と `LOCAL_WEB_IMAGE` でビルド省略可）
+- ローカルのサービスは 1 つのネットワーク `tolo-local` にまとめ、ホストのポートも既定スタックと重ならないものを使う
+  - Gateway `127.0.0.1:18190`、Edge Bridge `127.0.0.1:18787`、Firestore `127.0.0.1:18181`、Firebase Auth `127.0.0.1:19199`、Emulator UI `127.0.0.1:14000`
+- 状態とログは `.local/` に保存する
+- 単一オリジンの tolo-web は、単一ホストの下で固定テナントを扱うモード（`SINGLE_ORIGIN_TENANT_SUBDOMAIN`）に対応している必要がある
+
 ## compose ファイル
 
 構成は `compose.yml` に、サービスごとのオーバーライドを重ねる形になる  
@@ -266,6 +297,11 @@ ingress がホストの 80 番を使うので、カメラの e2e のスタック
 | --- | --- |
 | `task up` | `COMPOSE_FILE` のサービスを `docker compose up -d --wait` で起動する |
 | `task down` | サービスを止める。`task down -- -v` でボリュームも消す |
+| `task local:up` | 実物の IdP を含む全サービスを単一の HTTPS トンネルホストで起動する |
+| `task local:down` | ローカル HTTPS スタックとトンネルを止める。`task local:down -- -v` でボリュームも消す |
+| `task local:status` | ローカル HTTPS スタックとトンネルの状態と疎通を表示する |
+| `task local:logs` | ローカル HTTPS スタックのログを追う |
+| `task local:reset` | ローカル HTTPS スタックを止め、ボリュームと `.local/` を消す |
 | `task fakeidp:up` | fake IdP を起動する。`task up` の後に実行する |
 | `task fakeidp:down` | fake IdP を止める。発行したトークンは使えなくなる |
 | `task tokens` | Web 用のトークンを `.env` の行の形で出力する |

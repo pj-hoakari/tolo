@@ -2,7 +2,7 @@ BEGIN;
 
 INSERT INTO tenants (id, public_id, name, contract_plan, ownership_state, subdomain)
 VALUES (gen_random_uuid(), :'tenant_id', 'tolo-dev-' || :'tenant_id', 'standard', 'owned', :'tenant_subdomain')
-ON CONFLICT (public_id) DO NOTHING;
+ON CONFLICT (public_id) DO UPDATE SET subdomain = EXCLUDED.subdomain;
 
 INSERT INTO events (id, public_id, tenant_id, tenant_public_id, name, status)
 SELECT gen_random_uuid(), :'event_id', t.id, t.public_id, 'tolo-dev-' || :'event_id', 'draft'
