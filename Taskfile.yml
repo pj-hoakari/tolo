@@ -207,6 +207,7 @@ tasks:
         env:
             COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
         cmds:
+            - task: prod:idp:down
             - task: prod:check
             - task: prod:pull
             - task: prod:build
@@ -223,7 +224,7 @@ tasks:
         cmds:
             - task: tunnel:down
             - docker stop tolo-fakeidp >/dev/null 2>&1 || true
-            - docker compose down {{.CLI_ARGS}}
+            - docker compose down --remove-orphans {{.CLI_ARGS}}
 
     prod:status:
         desc: Show the production stack, fake IdP, and tunnel status.
@@ -279,7 +280,7 @@ tasks:
         cmds:
             - task: prod:check
             - task: prod:idp:check
-            - task: prod:down
+            - task: prod:idp:down
             - task: prod:idp:pull
             - task: prod:idp:build
             - docker compose up -d --wait
@@ -292,7 +293,7 @@ tasks:
             COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
         cmds:
             - task: tunnel:down
-            - docker compose down {{.CLI_ARGS}}
+            - docker compose down --remove-orphans {{.CLI_ARGS}}
 
     prod:idp:status:
         desc: Show the real IdP stack and tunnel status.
