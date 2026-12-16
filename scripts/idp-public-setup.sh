@@ -3,13 +3,17 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-IDP_BASE_URL="${IDP_BASE_URL:-https://auth.tolo.usbharu.dev}"
-IDP_WEB_ORIGIN="${IDP_WEB_ORIGIN:-https://tolo.usbharu.dev}"
+: "${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}"
+: "${TOLO_APP_HOST:?set TOLO_APP_HOST in .env}"
+: "${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}"
+
+IDP_BASE_URL="${IDP_BASE_URL:-https://${TOLO_IDP_HOST}}"
+IDP_WEB_ORIGIN="${IDP_WEB_ORIGIN:-https://${TOLO_ROOT_DOMAIN}}"
 IDP_RESOURCE_HOST="${IDP_RESOURCE_HOST:-api.example.com}"
 IDP_TENANT_ID="${IDP_TENANT_ID:-0123456789abcdef}"
 IDP_OWNER_SUB="${IDP_OWNER_SUB:-71c68dc1-2c72-45ac-a191-1c47c1551011}"
 IDP_SEED_USERNAME="${TOLO_IDP_SEED_USERNAME:-user-123}"
-APP_URL="${APP_URL:-https://${TOLO_APP_HOST:-test.tolo.usbharu.dev}}"
+APP_URL="${APP_URL:-https://${TOLO_APP_HOST}}"
 
 status=""
 for _ in $(seq 1 60); do

@@ -138,6 +138,10 @@ tasks:
                 printf 'TUNNEL_TOKEN is not set; add it to .env\n' >&2
                 missing=1
               fi
+              if [ -z "${TUNNEL_HOSTNAME:-}" ]; then
+                printf 'TUNNEL_HOSTNAME is not set; add it to .env\n' >&2
+                missing=1
+              fi
               if [ -z "${NPM_TOKEN:-}" ]; then
                 printf 'NPM_TOKEN is not set; add it to .env\n' >&2
                 missing=1
@@ -178,6 +182,18 @@ tasks:
               fi
               if [ -z "${TOLO_IDP_SEED_PASSWORD:-}" ]; then
                 printf 'TOLO_IDP_SEED_PASSWORD is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${TOLO_ROOT_DOMAIN:-}" ]; then
+                printf 'TOLO_ROOT_DOMAIN is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${TOLO_APP_HOST:-}" ]; then
+                printf 'TOLO_APP_HOST is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${TOLO_IDP_HOST:-}" ]; then
+                printf 'TOLO_IDP_HOST is not set; add it to .env\n' >&2
                 missing=1
               fi
               [ "${missing}" -eq 0 ]
@@ -268,7 +284,7 @@ tasks:
             - docker compose build web firebase-emulator
 
     prod:idp:up:
-        desc: Switch to the real IdP stack on tolo.usbharu.dev, test.tolo.usbharu.dev, and auth.tolo.usbharu.dev.
+        desc: Switch to the real IdP stack on the configured public hosts.
         env:
             COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
         cmds:
@@ -297,9 +313,9 @@ tasks:
             - docker compose ps
             - task: tunnel:status
             - |
-              root_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}' http://127.0.0.1:3000/ || true)"
-              app_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_APP_HOST:-test.tolo.usbharu.dev}' http://127.0.0.1:3000/management || true)"
-              idp_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}' http://127.0.0.1:3000/.well-known/openid-configuration || true)"
+              root_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}' http://127.0.0.1:3000/ || true)"
+              app_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_APP_HOST:?set TOLO_APP_HOST in .env}' http://127.0.0.1:3000/management || true)"
+              idp_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}' http://127.0.0.1:3000/.well-known/openid-configuration || true)"
               printf 'root=%s app=%s idp=%s\n' "${root_status}" "${app_status}" "${idp_status}"
 
     local:up:

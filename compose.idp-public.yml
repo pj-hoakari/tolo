@@ -1,14 +1,14 @@
 services:
     web:
         environment:
-            ROOT_DOMAIN: ${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}
+            ROOT_DOMAIN: ${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}
             AUTH_SECRET: ${TOLO_WEB_AUTH_SECRET:?set TOLO_WEB_AUTH_SECRET in .env}
-            AUTH_IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
+            AUTH_IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
             AUTH_IDP_CLIENT_SECRET: ${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:?set TOLO_IDP_CONSOLE_UI_CLIENT_SECRET in .env}
             AUTH_IDP_CONNECTION_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
-            AUTH_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/connection/callback
+            AUTH_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/connection/callback
             AUTH_IDP_MACHINE_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
-            AUTH_IDP_MACHINE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/machine/callback
+            AUTH_IDP_MACHINE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/machine/callback
             AUTH_RESOURCE_HOST: ${TOLO_RESOURCE_HOST:-api.example.com}
             SIGNALING_PUBLIC_URL: https://${TOLO_APP_HOST:?set TOLO_APP_HOST in .env}
         ports: !override
@@ -16,12 +16,12 @@ services:
 
     edge-bridge:
         environment:
-            IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
-            IDP_JWKS_URL: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}/oauth2/jwks
+            IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
+            IDP_JWKS_URL: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}/oauth2/jwks
 
     server:
         environment:
-            IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
+            IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
 
     idp-seed-secret:
         environment:
@@ -48,14 +48,14 @@ services:
     idp:
         environment:
             SERVER_FORWARD_HEADERS_STRATEGY: framework
-            TOLO_IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
-            TOLO_IDP_LOGIN_PAGE_URL: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/login
-            TOLO_IDP_LOGIN_ERROR_PAGE_URL: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/error
-            TOLO_IDP_CONSOLE_UI_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/callback/tolo-idp
-            TOLO_IDP_CONSOLE_UI_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/logged-out
-            TOLO_IDP_EDGE_PAGE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/machine/callback
-            TOLO_IDP_EDGE_PAGE_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/logged-out
-            TOLO_IDP_OBSERVATION_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/connection/callback
+            TOLO_IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
+            TOLO_IDP_LOGIN_PAGE_URL: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/login
+            TOLO_IDP_LOGIN_ERROR_PAGE_URL: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/auth/error
+            TOLO_IDP_CONSOLE_UI_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/callback/tolo-idp
+            TOLO_IDP_CONSOLE_UI_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/auth/logged-out
+            TOLO_IDP_EDGE_PAGE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/machine/callback
+            TOLO_IDP_EDGE_PAGE_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/auth/logged-out
+            TOLO_IDP_OBSERVATION_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/connection/callback
             TOLO_IDP_CONSOLE_UI_CLIENT_SECRET: ${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:?set TOLO_IDP_CONSOLE_UI_CLIENT_SECRET in .env}
             TOLO_IDP_SEED_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
             TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET: ${TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET:?set TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET in .env}

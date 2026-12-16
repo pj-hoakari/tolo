@@ -3,7 +3,7 @@
 	admin off
 }
 
-http://{$TOLO_ROOT_HOST:tolo.usbharu.dev}, http://{$TOLO_APP_HOST:test.tolo.usbharu.dev} {
+http://{$TOLO_ROOT_HOST}, http://{$TOLO_APP_HOST} {
 	@edge path_regexp edge ^/tolo\.edgebridge\.v1\.
 	handle @edge {
 		reverse_proxy edge-bridge:8787 {
@@ -44,7 +44,7 @@ http://{$TOLO_ROOT_HOST:tolo.usbharu.dev}, http://{$TOLO_APP_HOST:test.tolo.usbh
 	}
 }
 
-http://{$TOLO_IDP_HOST:auth.tolo.usbharu.dev} {
+http://{$TOLO_IDP_HOST} {
 	reverse_proxy idp:8080 {
 		header_up X-Forwarded-Proto https
 		header_up X-Forwarded-Host {host}
