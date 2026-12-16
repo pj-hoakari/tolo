@@ -40,6 +40,12 @@ fake IdP がネットワーク `tolo-idp` につながったままだと、そ�
 トンネルは既定で Cloudflare の Quick Tunnel（`*.trycloudflare.com`）を使い、URL を起動のたびに発行する  
 Quick Tunnel が使えない場合は、事前に作った名前付きトンネルを `LOCAL_TUNNEL_HOSTNAME` と `LOCAL_TUNNEL_NAME`（または `LOCAL_TUNNEL_ID` / `LOCAL_TUNNEL_TOKEN`）で指定できる
 
+> [!WARNING]
+> `task local:up` は既定で Quick Tunnel を使い、インターネットから到達できる HTTPS URL を発行する  
+> このスタックは開発・検証用で、固定のログイン情報（`user-123` / `password`）と使い捨てのデータだけを前提にする  
+> URL を知った第三者がログインできるため、機密情報や実データを置かず、使わないときは `task local:down` で停止する  
+> 公開したくない場合は Cloudflare Access などで入口を制限するか、アクセス制御のある名前付きトンネルを使う
+
 ```bash
 task local:up
 task local:status
@@ -62,7 +68,7 @@ task local:up
 - `tolo-web` は既定で `../tolo-web` の作業ツリーからイメージをビルドする（`LOCAL_WEB_DIR` で変更、`LOCAL_SKIP_BUILD=1` と `LOCAL_WEB_IMAGE` でビルド省略可）
 - ローカルのサービスは 1 つのネットワーク `tolo-local` にまとめ、ホストのポートも既定スタックと重ならないものを使う
   - Gateway `127.0.0.1:18190`、Edge Bridge `127.0.0.1:18787`、Firestore `127.0.0.1:18181`、Firebase Auth `127.0.0.1:19199`、Emulator UI `127.0.0.1:14000`
-- 状態とログは `.local/` に保存する
+- 状態とログは `.local/` に保存する（`AUTH_SECRET` と IdP のクライアント secret は初回起動時に生成して `.local/env` に保存する）
 - 単一オリジンの tolo-web は、単一ホストの下で固定テナントを扱うモード（`SINGLE_ORIGIN_TENANT_SUBDOMAIN`）に対応している必要がある
 
 ## compose ファイル
