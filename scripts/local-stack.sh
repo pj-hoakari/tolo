@@ -218,7 +218,7 @@ start_tunnel_named() {
     : >"${LOCAL_TUNNEL_LOG}"
 
     if [ -n "${LOCAL_TUNNEL_TOKEN:-}" ]; then
-        env -u TUNNEL_TOKEN cloudflared tunnel --no-autoupdate run --token "${LOCAL_TUNNEL_TOKEN}" >>"${LOCAL_TUNNEL_LOG}" 2>&1 &
+        env TUNNEL_TOKEN="${LOCAL_TUNNEL_TOKEN}" cloudflared tunnel --no-autoupdate run >>"${LOCAL_TUNNEL_LOG}" 2>&1 &
     else
         local tunnel_id="${LOCAL_TUNNEL_ID:-}"
         if [ -z "${tunnel_id}" ]; then
