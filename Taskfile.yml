@@ -193,7 +193,7 @@ tasks:
         env:
             COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
         cmds:
-            - docker compose pull --ignore-buildable --ignore-pull-failures
+            - docker compose pull --ignore-pull-failures
 
     prod:build:
         desc: Build the production web image and the Firebase emulator image.
@@ -264,7 +264,7 @@ tasks:
         env:
             COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
         cmds:
-            - docker compose pull --ignore-buildable --ignore-pull-failures
+            - docker compose pull --ignore-pull-failures
 
     prod:idp:build:
         desc: Build the production web image and the Firebase emulator image for the real IdP stack.
