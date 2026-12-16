@@ -306,7 +306,21 @@ tasks:
               root_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}' http://127.0.0.1:3000/ || true)"
               app_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_APP_HOST:?set TOLO_APP_HOST in .env}' http://127.0.0.1:3000/management || true)"
               idp_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}' http://127.0.0.1:3000/.well-known/openid-configuration || true)"
+              status=0
+              case "${root_status}" in
+                200|302|307) ;;
+                *) printf 'root: NG (%s)\n' "${root_status}" >&2; status=1 ;;
+              esac
+              case "${app_status}" in
+                200|302|307) ;;
+                *) printf 'app: NG (%s)\n' "${app_status}" >&2; status=1 ;;
+              esac
+              if [ "${idp_status}" != "200" ]; then
+                printf 'idp: NG (%s)\n' "${idp_status}" >&2
+                status=1
+              fi
               printf 'root=%s app=%s idp=%s\n' "${root_status}" "${app_status}" "${idp_status}"
+              exit "${status}"
 
     local:up:
         desc: Start the full single-origin stack behind a single HTTPS Cloudflare Tunnel host.
