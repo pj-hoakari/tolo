@@ -37,6 +37,21 @@ die() {
     exit 1
 }
 
+generate_secret() {
+    if command -v openssl >/dev/null 2>&1; then
+        openssl rand -hex 32
+    else
+        od -An -tx1 -N32 /dev/urandom | tr -d ' \n'
+    fi
+}
+
+ensure_local_secrets() {
+    [ -n "${TOLO_WEB_AUTH_SECRET:-}" ] || TOLO_WEB_AUTH_SECRET="$(generate_secret)"
+    [ -n "${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:-}" ] || TOLO_IDP_CONSOLE_UI_CLIENT_SECRET="$(generate_secret)"
+    [ -n "${TOLO_IDP_SEED_CLIENT_SECRET:-}" ] || TOLO_IDP_SEED_CLIENT_SECRET="$(generate_secret)"
+    [ -n "${TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET:-}" ] || TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET="$(generate_secret)"
+}
+
 load_state_env() {
     if [ -f "${LOCAL_ENV_FILE}" ]; then
         # shellcheck disable=SC1090
@@ -61,6 +76,11 @@ save_state_env() {
     write_state_var LOCAL_FIREBASE_UI_PORT "${LOCAL_FIREBASE_UI_PORT}"
     write_state_var LOCAL_WEB_DIR "${LOCAL_WEB_DIR}"
     write_state_var LOCAL_WEB_IMAGE "${LOCAL_WEB_IMAGE}"
+    write_state_var TOLO_WEB_AUTH_SECRET "${TOLO_WEB_AUTH_SECRET}"
+    write_state_var TOLO_IDP_CONSOLE_UI_CLIENT_SECRET "${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET}"
+    write_state_var TOLO_IDP_SEED_CLIENT_SECRET "${TOLO_IDP_SEED_CLIENT_SECRET}"
+    write_state_var TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET "${TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET}"
+    chmod 600 "${LOCAL_ENV_FILE}"
 }
 
 export_compose_env() {
@@ -74,6 +94,8 @@ export_compose_env() {
     export TOLO_TENANT_SUBDOMAIN="${LOCAL_TENANT_SUBDOMAIN}"
     export TOLO_EVENT_ID="${EVENT_ID}"
     export TOLO_OWNER_SUB="${OWNER_SUB}"
+    export TOLO_WEB_AUTH_SECRET TOLO_IDP_CONSOLE_UI_CLIENT_SECRET
+    export TOLO_IDP_SEED_CLIENT_SECRET TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET
 }
 
 compose() {
@@ -309,6 +331,8 @@ cmd_up() {
 
     LOCAL_PUBLIC_HOST="${host}"
     LOCAL_TENANT_SUBDOMAIN="${LOCAL_TENANT_SUBDOMAIN:-$(derive_tenant_subdomain "${host}")}"
+    ensure_local_secrets
+    save_state_env
     export_compose_env
 
     on_error() {
