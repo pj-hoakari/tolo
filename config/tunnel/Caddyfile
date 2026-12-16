@@ -4,6 +4,20 @@
 }
 
 :8080 {
+	@edge path_regexp edge ^/tolo\.edgebridge\.v1\.
+	handle @edge {
+		reverse_proxy edge-bridge:8787 {
+			header_up Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
+		}
+	}
+
+	@gateway path_regexp gateway ^/tolo\.
+	handle @gateway {
+		reverse_proxy server:8080 {
+			header_up Host {$TUNNEL_SUBDOMAIN:test}.localhost:3000
+		}
+	}
+
 	@firestore path /google.firestore.v1.Firestore/* /v1/*
 	handle @firestore {
 		reverse_proxy firebase-emulator:8080

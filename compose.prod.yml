@@ -5,6 +5,7 @@ services:
             target: runner
         environment:
             NODE_ENV: production
+            SIGNALING_PUBLIC_URL: https://${TUNNEL_HOSTNAME:?set TUNNEL_HOSTNAME in .env}
         ports: !override
             - "127.0.0.1:13000:3000"
         restart: unless-stopped
