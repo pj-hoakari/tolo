@@ -1,0 +1,72 @@
+services:
+    web:
+        image: ${TOLO_WEB_IMAGE:-tolo-web:prod}
+        build:
+            target: runner
+        environment:
+            NODE_ENV: production
+        ports: !override
+            - "127.0.0.1:13000:3000"
+        restart: unless-stopped
+
+    server:
+        ports: !override
+            - "127.0.0.1:8080:8080"
+        restart: unless-stopped
+
+    edge-bridge:
+        ports: !override
+            - "127.0.0.1:8787:8787"
+        restart: unless-stopped
+
+    firebase-emulator:
+        ports: !override
+            - "127.0.0.1:8081:8080"
+            - "127.0.0.1:9099:9099"
+            - "127.0.0.1:4000:4000"
+        restart: unless-stopped
+
+    nats:
+        restart: unless-stopped
+
+    push-relay:
+        restart: unless-stopped
+
+    tenant-management:
+        restart: unless-stopped
+
+    tenant-management-db:
+        restart: unless-stopped
+
+    graph-authoring:
+        restart: unless-stopped
+
+    graph-authoring-db:
+        restart: unless-stopped
+
+    observation:
+        restart: unless-stopped
+
+    observation-db:
+        restart: unless-stopped
+
+    operation:
+        restart: unless-stopped
+
+    operation-db:
+        restart: unless-stopped
+
+    flow-control:
+        restart: unless-stopped
+
+    guest:
+        restart: unless-stopped
+
+    guest-db:
+        restart: unless-stopped
+
+    realtime:
+        restart: unless-stopped
+
+    realtime-db:
+        restart: unless-stopped

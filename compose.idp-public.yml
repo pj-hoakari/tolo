@@ -1,0 +1,29 @@
+services:
+    web:
+        environment:
+            ROOT_DOMAIN: ${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}
+            AUTH_IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
+            AUTH_RESOURCE_HOST: ${TOLO_RESOURCE_HOST:-api.example.com}
+        ports: !override
+            - "127.0.0.1:13000:3000"
+
+    edge-bridge:
+        environment:
+            IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
+            IDP_JWKS_URL: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}/oauth2/jwks
+
+    server:
+        environment:
+            IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
+
+    idp:
+        environment:
+            SERVER_FORWARD_HEADERS_STRATEGY: framework
+            TOLO_IDP_ISSUER: https://${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
+            TOLO_IDP_LOGIN_PAGE_URL: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/login
+            TOLO_IDP_LOGIN_ERROR_PAGE_URL: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/error
+            TOLO_IDP_CONSOLE_UI_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/api/auth/callback/tolo-idp
+            TOLO_IDP_CONSOLE_UI_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}/auth/logged-out
+
+    ingress:
+        ports: !override []

@@ -1,0 +1,23 @@
+services:
+    tunnel-proxy:
+        image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+        environment:
+            TOLO_ROOT_HOST: ${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}
+            TOLO_APP_HOST: ${TOLO_APP_HOST:-test.tolo.usbharu.dev}
+            TOLO_IDP_HOST: ${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}
+        volumes:
+            - ./config/tunnel/Caddyfile.idp:/etc/caddy/Caddyfile:ro
+        ports:
+            - "127.0.0.1:3000:8080"
+        networks:
+            - web
+            - firebase
+            - idp
+        depends_on:
+            web:
+                condition: service_started
+            firebase-emulator:
+                condition: service_healthy
+            idp:
+                condition: service_started
+        restart: unless-stopped

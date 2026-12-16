@@ -19,7 +19,11 @@ env:
 vars:
     FAKEIDP_IMAGE: ghcr.io/pj-hoakari/tolo-fakeidp:sha-91f4f63
     TOKEN_TTL_SECONDS: "86400"
+    PROD_TOKEN_TTL_SECONDS: "604800"
+    PROD_COMPOSE_FILE: compose.yml:compose.tm.yml:compose.ga.yml:compose.obs.yml:compose.op.yml:compose.flow.yml:compose.edge.yml:compose.guest.yml:compose.rt.yml:compose.web.yml:compose.prod.yml:compose.tunnel.yml
+    PROD_IDP_COMPOSE_FILE: compose.yml:compose.tm.yml:compose.ga.yml:compose.obs.yml:compose.op.yml:compose.flow.yml:compose.edge.yml:compose.guest.yml:compose.rt.yml:compose.web.yml:compose.idp.yml:compose.idp-web.yml:compose.idp-public.yml:compose.prod.yml:compose.tunnel-idp.yml
     LOCAL_COMPOSE_FILE: compose.yml:compose.tm.yml:compose.ga.yml:compose.obs.yml:compose.op.yml:compose.flow.yml:compose.edge.yml:compose.guest.yml:compose.rt.yml:compose.web.yml:compose.idp.yml:compose.idp-web.yml:compose.local.yml
+    TUNNEL_PID_FILE: /tmp/tolo-cloudflared.pid
 
 tasks:
     up:
@@ -33,19 +37,26 @@ tasks:
             - docker compose down {{.CLI_ARGS}}
 
     fakeidp:up:
-        desc: Start the fake IdP outside Compose. Run after `task up`.
+        desc: Start the fake IdP outside Compose. Run after the stack is up.
         cmds:
-            - docker image inspect {{.FAKEIDP_IMAGE}} >/dev/null 2>&1 || docker pull -q {{.FAKEIDP_IMAGE}}
-            - >-
-              docker run -d --rm --name tolo-fakeidp
-              --network tolo-idp --network-alias fakeidp
-              -p 8082:8080
-              -v tolo-idp-introspection:/etc/tolo/idp:ro
-              -e FAKE_IDP_ISSUER=http://fakeidp:8080
-              -e FAKE_IDP_AUDIENCE=backend-api
-              -e FAKE_IDP_INTROSPECTION_CLIENT_ID=gateway-introspection
-              -e FAKE_IDP_INTROSPECTION_CLIENT_SECRET_FILE=/etc/tolo/idp/introspection-client-secret
-              {{.FAKEIDP_IMAGE}}
+            - |
+              set -euo pipefail
+              if [ -n "$(docker ps --filter name=^tolo-fakeidp$ --quiet)" ]; then
+                printf 'fake IdP is already running\n'
+                exit 0
+              fi
+              docker rm -f tolo-fakeidp >/dev/null 2>&1 || true
+              image="{{.FAKEIDP_IMAGE}}"
+              docker image inspect "${image}" >/dev/null 2>&1 || docker pull -q "${image}"
+              docker run -d --rm --name tolo-fakeidp \
+                --network tolo-idp --network-alias fakeidp \
+                -p 127.0.0.1:8082:8080 \
+                -v tolo-idp-introspection:/etc/tolo/idp:ro \
+                -e FAKE_IDP_ISSUER=http://fakeidp:8080 \
+                -e FAKE_IDP_AUDIENCE=backend-api \
+                -e FAKE_IDP_INTROSPECTION_CLIENT_ID=gateway-introspection \
+                -e FAKE_IDP_INTROSPECTION_CLIENT_SECRET_FILE=/etc/tolo/idp/introspection-client-secret \
+                "${image}"
 
     fakeidp:down:
         desc: Stop the fake IdP. The tokens it issued become invalid.
@@ -68,6 +79,195 @@ tasks:
               echo "OBSERVATION_ACCESS_TOKEN=$(./scripts/fakeidp-token.sh -k event_access
               -b dev-edge -c edge-page -t "$TOLO_TENANT_ID" -e "$TOLO_EVENT_ID"
               -s 'events.read events.report' -l {{.TOKEN_TTL_SECONDS}})"
+
+    tokens:write:
+        desc: Write valid web tokens to .env, generating them when missing or expired. Set FORCE=1 to regenerate.
+        env:
+            TOKEN_TTL_SECONDS: "{{.PROD_TOKEN_TTL_SECONDS}}"
+        cmds:
+            - ./scripts/write-web-tokens.sh
+
+    tunnel:up:
+        desc: Start cloudflared on the host with TUNNEL_TOKEN from .env.
+        silent: true
+        env:
+            TUNNEL_PID_FILE: "{{.TUNNEL_PID_FILE}}"
+        cmds:
+            - ./scripts/host-tunnel.sh up
+
+    tunnel:down:
+        desc: Stop the host cloudflared process started by task tunnel:up.
+        silent: true
+        env:
+            TUNNEL_PID_FILE: "{{.TUNNEL_PID_FILE}}"
+        cmds:
+            - ./scripts/host-tunnel.sh down
+
+    tunnel:status:
+        desc: Show whether the host cloudflared process is running and its last configuration.
+        silent: true
+        env:
+            TUNNEL_PID_FILE: "{{.TUNNEL_PID_FILE}}"
+        cmds:
+            - ./scripts/host-tunnel.sh status
+
+    tunnel:logs:
+        desc: Follow the host cloudflared log.
+        env:
+            TUNNEL_PID_FILE: "{{.TUNNEL_PID_FILE}}"
+        cmds:
+            - ./scripts/host-tunnel.sh logs
+
+    tunnel:url:
+        desc: Print the public URL of the named tunnel.
+        silent: true
+        env:
+            TUNNEL_PID_FILE: "{{.TUNNEL_PID_FILE}}"
+        cmds:
+            - ./scripts/host-tunnel.sh url
+
+    prod:check:
+        desc: Check the requirements for the production and tunnel tasks.
+        internal: true
+        silent: true
+        cmds:
+            - |
+              set -euo pipefail
+              missing=0
+              if [ -z "${TUNNEL_TOKEN:-}" ]; then
+                printf 'TUNNEL_TOKEN is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${NPM_TOKEN:-}" ]; then
+                printf 'NPM_TOKEN is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if ! command -v docker >/dev/null 2>&1; then
+                printf 'docker is not installed\n' >&2
+                missing=1
+              fi
+              if ! command -v cloudflared >/dev/null 2>&1; then
+                printf 'cloudflared is not installed; run mise install\n' >&2
+                missing=1
+              fi
+              [ "${missing}" -eq 0 ]
+
+    prod:pull:
+        desc: Pull the release images used by the production stack.
+        internal: true
+        env:
+            COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
+        cmds:
+            - docker compose pull --ignore-buildable --ignore-pull-failures
+
+    prod:build:
+        desc: Build the production web image and the Firebase emulator image.
+        env:
+            COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
+        cmds:
+            - docker compose build web firebase-emulator
+
+    prod:up:
+        desc: Start the production stack, fake IdP, web tokens, and Cloudflare Tunnel.
+        env:
+            COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
+        cmds:
+            - task: prod:check
+            - task: prod:pull
+            - task: prod:build
+            - docker compose up -d --wait
+            - task: fakeidp:up
+            - task: tokens:write
+            - docker compose up -d --wait --force-recreate web
+            - task: tunnel:up
+
+    prod:down:
+        desc: Stop the production stack, fake IdP, and Cloudflare Tunnel. Pass -- -v to remove volumes.
+        env:
+            COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
+        cmds:
+            - task: tunnel:down
+            - docker stop tolo-fakeidp >/dev/null 2>&1 || true
+            - docker compose down {{.CLI_ARGS}}
+
+    prod:status:
+        desc: Show the production stack, fake IdP, and tunnel status.
+        env:
+            COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
+        cmds:
+            - docker compose ps
+            - task: tunnel:status
+            - docker ps --filter name=tolo-fakeidp
+            - |
+              if curl -fsS -o /dev/null http://127.0.0.1:3000/management; then
+                printf 'origin http://127.0.0.1:3000/management: ok\n'
+              else
+                printf 'origin http://127.0.0.1:3000/management: NG\n' >&2
+                exit 1
+              fi
+
+    prod:logs:
+        desc: Follow the web and tunnel-proxy logs.
+        env:
+            COMPOSE_FILE: "{{.PROD_COMPOSE_FILE}}"
+        cmds:
+            - docker compose logs -f web tunnel-proxy
+
+    idp:seed:
+        desc: Create the IdP user and seed the tenant membership on the public IdP stack.
+        env:
+            COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
+        cmds:
+            - ./scripts/idp-public-setup.sh
+
+    prod:idp:pull:
+        desc: Pull the release images used by the real IdP stack.
+        internal: true
+        env:
+            COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
+        cmds:
+            - docker compose pull --ignore-buildable --ignore-pull-failures
+
+    prod:idp:build:
+        desc: Build the production web image and the Firebase emulator image for the real IdP stack.
+        env:
+            COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
+        cmds:
+            - docker compose build web firebase-emulator
+
+    prod:idp:up:
+        desc: Switch to the real IdP stack on tolo.usbharu.dev, test.tolo.usbharu.dev, and auth.tolo.usbharu.dev.
+        env:
+            COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
+        cmds:
+            - task: prod:check
+            - task: prod:down
+            - task: prod:idp:pull
+            - task: prod:idp:build
+            - docker compose up -d --wait
+            - task: tunnel:up
+            - task: idp:seed
+
+    prod:idp:down:
+        desc: Stop the real IdP stack and Cloudflare Tunnel. Pass -- -v to remove volumes.
+        env:
+            COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
+        cmds:
+            - task: tunnel:down
+            - docker compose down {{.CLI_ARGS}}
+
+    prod:idp:status:
+        desc: Show the real IdP stack and tunnel status.
+        env:
+            COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
+        cmds:
+            - docker compose ps
+            - task: tunnel:status
+            - |
+              root_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_ROOT_DOMAIN:-tolo.usbharu.dev}' http://127.0.0.1:3000/ || true)"
+              app_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_APP_HOST:-test.tolo.usbharu.dev}' http://127.0.0.1:3000/management || true)"
+              idp_status="$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: ${TOLO_IDP_HOST:-auth.tolo.usbharu.dev}' http://127.0.0.1:3000/.well-known/openid-configuration || true)"
+              printf 'root=%s app=%s idp=%s\n' "${root_status}" "${app_status}" "${idp_status}"
 
     local:up:
         desc: Start the full single-origin stack behind a single HTTPS Cloudflare Tunnel host.
