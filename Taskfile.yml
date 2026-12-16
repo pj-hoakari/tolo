@@ -214,9 +214,10 @@ tasks:
             - docker compose logs -f web tunnel-proxy
 
     idp:seed:
-        desc: Create the IdP user and seed the tenant membership on the public IdP stack.
+        desc: Seed the tenant membership for the fixed IdP user on the public IdP stack.
         env:
             COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
+            TOLO_OWNER_SUB: 71c68dc1-2c72-45ac-a191-1c47c1551011
         cmds:
             - ./scripts/idp-public-setup.sh
 

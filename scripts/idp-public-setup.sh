@@ -7,8 +7,8 @@ IDP_BASE_URL="${IDP_BASE_URL:-https://auth.tolo.usbharu.dev}"
 IDP_WEB_ORIGIN="${IDP_WEB_ORIGIN:-https://tolo.usbharu.dev}"
 IDP_RESOURCE_HOST="${IDP_RESOURCE_HOST:-api.example.com}"
 IDP_TENANT_ID="${IDP_TENANT_ID:-0123456789abcdef}"
-IDP_USERNAME="${IDP_USERNAME:-user-owner}"
-IDP_PASSWORD="${IDP_PASSWORD:-password}"
+IDP_OWNER_SUB="${IDP_OWNER_SUB:-71c68dc1-2c72-45ac-a191-1c47c1551011}"
+IDP_SEED_USERNAME="${TOLO_IDP_SEED_USERNAME:-user-123}"
 APP_URL="${APP_URL:-https://${TOLO_APP_HOST:-test.tolo.usbharu.dev}}"
 
 status=""
@@ -25,20 +25,9 @@ fi
 
 printf 'IdP discovery: ok\n'
 
-sub="$(
-    IDP_BASE_URL="${IDP_BASE_URL}" \
-        IDP_WEB_ORIGIN="${IDP_WEB_ORIGIN}" \
-        IDP_RESOURCE_HOST="${IDP_RESOURCE_HOST}" \
-        IDP_TENANT_ID="${IDP_TENANT_ID}" \
-        IDP_USERNAME="${IDP_USERNAME}" \
-        IDP_PASSWORD="${IDP_PASSWORD}" \
-        ./scripts/idp-signup.sh
-)"
-printf 'IdP user sub: %s\n' "${sub}"
-
-TOLO_OWNER_SUB="${sub}" \
+TOLO_OWNER_SUB="${IDP_OWNER_SUB}" \
     TOLO_TENANT_ID="${IDP_TENANT_ID}" \
     TOLO_TENANT_SUBDOMAIN="${TOLO_TENANT_SUBDOMAIN:-test}" \
     docker compose run --rm tenant-management-seed
 
-printf 'ready: %s (user: %s)\n' "${APP_URL}" "${IDP_USERNAME}"
+printf 'ready: %s (user: %s)\n' "${APP_URL}" "${IDP_SEED_USERNAME}"
