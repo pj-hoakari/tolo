@@ -15,6 +15,19 @@ export LOCAL_COMPOSE_FILE="${LOCAL_COMPOSE_FILE:-${DEFAULT_COMPOSE_FILE}}"
 export COMPOSE_FILE="${LOCAL_COMPOSE_FILE}"
 export COMPOSE_PROJECT_NAME="${LOCAL_PROJECT_NAME:-tolo-local}"
 
+EXPLICIT_LOCAL_ENV=()
+for var in \
+    LOCAL_TENANT_SUBDOMAIN \
+    LOCAL_ORIGIN_PORT LOCAL_GATEWAY_PORT LOCAL_EDGE_BRIDGE_PORT \
+    LOCAL_FIRESTORE_PORT LOCAL_FIREBASE_AUTH_PORT LOCAL_FIREBASE_UI_PORT \
+    LOCAL_WEB_DIR LOCAL_WEB_IMAGE LOCAL_FIREBASE_API_KEY \
+    TOLO_WEB_AUTH_SECRET TOLO_IDP_CONSOLE_UI_CLIENT_SECRET \
+    TOLO_IDP_SEED_CLIENT_SECRET TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET; do
+    if [ -n "${!var+x}" ]; then
+        EXPLICIT_LOCAL_ENV+=("${var}=${!var}")
+    fi
+done
+
 LOCAL_ORIGIN_PORT="${LOCAL_ORIGIN_PORT:-18088}"
 LOCAL_GATEWAY_PORT="${LOCAL_GATEWAY_PORT:-18190}"
 LOCAL_EDGE_BRIDGE_PORT="${LOCAL_EDGE_BRIDGE_PORT:-18787}"
@@ -56,6 +69,12 @@ load_state_env() {
     if [ -f "${LOCAL_ENV_FILE}" ]; then
         # shellcheck disable=SC1090
         . "${LOCAL_ENV_FILE}"
+    fi
+    if [ "${#EXPLICIT_LOCAL_ENV[@]}" -gt 0 ]; then
+        local assignment
+        for assignment in "${EXPLICIT_LOCAL_ENV[@]}"; do
+            export "${assignment}"
+        done
     fi
 }
 
@@ -246,8 +265,6 @@ resolve_web_dir() {
     if [ "${LOCAL_SKIP_BUILD:-0}" = "1" ]; then
         if [ -d "${LOCAL_WEB_DIR}" ]; then
             LOCAL_WEB_DIR="$(cd "${LOCAL_WEB_DIR}" && pwd)"
-        else
-            LOCAL_WEB_DIR="."
         fi
         return 0
     fi
@@ -314,6 +331,7 @@ on_startup_exit() {
 cmd_up() {
     preflight
     mkdir -p "${LOCAL_STATE_DIR}"
+    load_state_env
     resolve_web_dir
 
     LOCAL_STARTED_TUNNEL=0
@@ -322,8 +340,15 @@ cmd_up() {
 
     local host=""
     if is_tunnel_running && [ -f "${LOCAL_ENV_FILE}" ]; then
-        load_state_env
         host="${LOCAL_PUBLIC_HOST:-}"
+        if [ -n "${host}" ] && [ -n "${LOCAL_TUNNEL_HOSTNAME:-}" ]; then
+            local requested
+            requested="$(printf '%s' "${LOCAL_TUNNEL_HOSTNAME}" | tr '[:upper:]' '[:lower:]')"
+            if [ "${requested}" != "${host}" ]; then
+                stop_tunnel
+                host=""
+            fi
+        fi
         if [ -n "${host}" ]; then
             log "reusing tunnel: https://${host}"
         fi
