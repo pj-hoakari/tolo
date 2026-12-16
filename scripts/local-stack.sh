@@ -218,7 +218,7 @@ start_tunnel_named() {
     : >"${LOCAL_TUNNEL_LOG}"
 
     if [ -n "${LOCAL_TUNNEL_TOKEN:-}" ]; then
-        env TUNNEL_TOKEN="${LOCAL_TUNNEL_TOKEN}" cloudflared tunnel --no-autoupdate run >>"${LOCAL_TUNNEL_LOG}" 2>&1 &
+        env TUNNEL_TOKEN="${LOCAL_TUNNEL_TOKEN}" cloudflared tunnel --no-autoupdate --protocol http2 run >>"${LOCAL_TUNNEL_LOG}" 2>&1 &
     else
         local tunnel_id="${LOCAL_TUNNEL_ID:-}"
         if [ -z "${tunnel_id}" ]; then
@@ -237,6 +237,7 @@ start_tunnel_named() {
         cat >"${LOCAL_TUNNEL_CONFIG}" <<EOF
 tunnel: ${tunnel_id}
 credentials-file: ${credentials}
+protocol: http2
 ingress:
   - hostname: ${host}
     service: http://localhost:${LOCAL_ORIGIN_PORT}
@@ -244,7 +245,7 @@ ingress:
       httpHostHeader: ${host}
   - service: http_status:404
 EOF
-        env -u TUNNEL_TOKEN cloudflared tunnel --no-autoupdate --config "${LOCAL_TUNNEL_CONFIG}" run "${tunnel_id}" >>"${LOCAL_TUNNEL_LOG}" 2>&1 &
+        env -u TUNNEL_TOKEN cloudflared tunnel --no-autoupdate --protocol http2 --config "${LOCAL_TUNNEL_CONFIG}" run "${tunnel_id}" >>"${LOCAL_TUNNEL_LOG}" 2>&1 &
     fi
 
     local pid=$!
