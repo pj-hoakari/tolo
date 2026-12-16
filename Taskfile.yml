@@ -152,6 +152,36 @@ tasks:
               fi
               [ "${missing}" -eq 0 ]
 
+    prod:idp:check:
+        desc: Check the requirements for the public real IdP stack.
+        internal: true
+        silent: true
+        cmds:
+            - |
+              set -euo pipefail
+              missing=0
+              if [ -z "${TOLO_WEB_AUTH_SECRET:-}" ]; then
+                printf 'TOLO_WEB_AUTH_SECRET is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:-}" ]; then
+                printf 'TOLO_IDP_CONSOLE_UI_CLIENT_SECRET is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${TOLO_IDP_SEED_CLIENT_SECRET:-}" ]; then
+                printf 'TOLO_IDP_SEED_CLIENT_SECRET is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET:-}" ]; then
+                printf 'TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              if [ -z "${TOLO_IDP_SEED_PASSWORD:-}" ]; then
+                printf 'TOLO_IDP_SEED_PASSWORD is not set; add it to .env\n' >&2
+                missing=1
+              fi
+              [ "${missing}" -eq 0 ]
+
     prod:pull:
         desc: Pull the release images used by the production stack.
         internal: true
@@ -219,6 +249,7 @@ tasks:
             COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
             TOLO_OWNER_SUB: 71c68dc1-2c72-45ac-a191-1c47c1551011
         cmds:
+            - task: prod:idp:check
             - ./scripts/idp-public-setup.sh
 
     prod:idp:pull:
@@ -242,6 +273,7 @@ tasks:
             COMPOSE_FILE: "{{.PROD_IDP_COMPOSE_FILE}}"
         cmds:
             - task: prod:check
+            - task: prod:idp:check
             - task: prod:down
             - task: prod:idp:pull
             - task: prod:idp:build
