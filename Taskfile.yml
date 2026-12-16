@@ -178,7 +178,7 @@ tasks:
             - docker compose up -d --wait
             - task: fakeidp:up
             - task: tokens:write
-            - docker compose up -d --wait --force-recreate web
+            - env -u TENANT_ACCESS_TOKEN -u GRAPH_ACCESS_TOKEN -u OBSERVATION_ACCESS_TOKEN docker compose up -d --wait --force-recreate web
             - task: tunnel:up
 
     prod:down:
