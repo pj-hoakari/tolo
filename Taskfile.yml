@@ -322,35 +322,35 @@ tasks:
               printf 'root=%s app=%s idp=%s\n' "${root_status}" "${app_status}" "${idp_status}"
               exit "${status}"
 
-    local:up:
+    https-stack:up:
         desc: Start the full single-origin stack behind a single HTTPS Cloudflare Tunnel host.
         env:
             LOCAL_COMPOSE_FILE: "{{.LOCAL_COMPOSE_FILE}}"
         cmds:
             - ./scripts/local-stack.sh up
 
-    local:down:
+    https-stack:down:
         desc: Stop the local single-origin stack and tunnel. Pass -- -v to also delete volumes.
         env:
             LOCAL_COMPOSE_FILE: "{{.LOCAL_COMPOSE_FILE}}"
         cmds:
             - ./scripts/local-stack.sh down {{.CLI_ARGS}}
 
-    local:status:
+    https-stack:status:
         desc: Show the local single-origin stack and tunnel status.
         env:
             LOCAL_COMPOSE_FILE: "{{.LOCAL_COMPOSE_FILE}}"
         cmds:
             - ./scripts/local-stack.sh status
 
-    local:logs:
+    https-stack:logs:
         desc: Follow the local stack logs. Pass service names to select services.
         env:
             LOCAL_COMPOSE_FILE: "{{.LOCAL_COMPOSE_FILE}}"
         cmds:
             - ./scripts/local-stack.sh logs {{.CLI_ARGS}}
 
-    local:reset:
+    https-stack:reset:
         desc: Stop the local single-origin stack and delete its volumes and saved tunnel state.
         env:
             LOCAL_COMPOSE_FILE: "{{.LOCAL_COMPOSE_FILE}}"
