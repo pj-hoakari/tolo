@@ -8,9 +8,9 @@ services:
             - web
 
     web:
-        image: ${TOLO_WEB_IMAGE:-tolo-web:4673f2a}
+        image: ${TOLO_WEB_IMAGE:-tolo-web:7ed66a1}
         build:
-            context: https://github.com/pj-hoakari/tolo-web.git#4673f2a87df4031b022e2c68c09b5a5597db8efc
+            context: https://github.com/pj-hoakari/tolo-web.git#7ed66a1f3223d0817387e0f0ed960a0acde91d38
             target: dev
             secrets:
                 - npm_token
