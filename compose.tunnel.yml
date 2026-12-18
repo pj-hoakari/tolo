@@ -1,0 +1,22 @@
+services:
+    tunnel-proxy:
+        image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+        environment:
+            TUNNEL_SUBDOMAIN: ${TUNNEL_SUBDOMAIN:-test}
+        volumes:
+            - ./config/tunnel/Caddyfile:/etc/caddy/Caddyfile:ro
+        ports:
+            - "127.0.0.1:3000:8080"
+        networks:
+            - web
+            - firebase
+        depends_on:
+            web:
+                condition: service_started
+            firebase-emulator:
+                condition: service_healthy
+        restart: unless-stopped
+
+networks:
+    web:
+    firebase:
