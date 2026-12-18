@@ -23,10 +23,10 @@ services:
         restart: "no"
 
     server:
-        image: ${TOLO_GATEWAY_IMAGE:-ghcr.io/pj-hoakari/tolo-service-gateway:sha-9650226}
+        image: ${TOLO_GATEWAY_IMAGE:-ghcr.io/pj-hoakari/tolo-service-gateway:sha-8eb22fa}
         pull_policy: missing
         build:
-            context: https://github.com/pj-hoakari/tolo-service-gateway.git#9650226472470bf4f03daf7f837ed4ae9a40488d
+            context: https://github.com/pj-hoakari/tolo-service-gateway.git#8eb22fa1773115716811fccbfc1de3c63808effc
             target: server
         environment:
             TOLO_GATEWAY_LISTENER_MODE: split
