@@ -25,7 +25,7 @@ services:
             - operation
 
     operation:
-        image: ${TOLO_OP_IMAGE:-ghcr.io/pj-hoakari/tolo-operation:sha-6e6772d}
+        image: ${TOLO_OP_IMAGE:-ghcr.io/pj-hoakari/tolo-operation:sha-1b7fe0f}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-operation.git#6e6772ddd241d25d6d96ba9cde840bdde5219bb4
@@ -46,7 +46,7 @@ services:
                 condition: service_started
 
     operation-migrate:
-        image: ${TOLO_OP_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-operation-migrate:sha-6e6772d}
+        image: ${TOLO_OP_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-operation-migrate:sha-1b7fe0f}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-operation.git#6e6772ddd241d25d6d96ba9cde840bdde5219bb4

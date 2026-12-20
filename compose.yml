@@ -23,7 +23,7 @@ services:
         restart: "no"
 
     server:
-        image: ${TOLO_GATEWAY_IMAGE:-ghcr.io/pj-hoakari/tolo-service-gateway:sha-8eb22fa}
+        image: ${TOLO_GATEWAY_IMAGE:-ghcr.io/pj-hoakari/tolo-service-gateway:sha-8f3b484}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-service-gateway.git#8eb22fa1773115716811fccbfc1de3c63808effc
