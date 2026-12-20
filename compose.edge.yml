@@ -16,7 +16,7 @@ services:
             retries: 60
 
     edge-bridge:
-        image: ${TOLO_EDGE_BRIDGE_IMAGE:-ghcr.io/pj-hoakari/tolo-edge-bridge:sha-b0d336a}
+        image: ${TOLO_EDGE_BRIDGE_IMAGE:-ghcr.io/pj-hoakari/tolo-edge-bridge:sha-b931a43}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-edge-bridge.git#b0d336a0d81c042db1c809e09913199261c2f982

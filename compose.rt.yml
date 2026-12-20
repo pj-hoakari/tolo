@@ -12,7 +12,7 @@ services:
             - realtime-firebase
 
     realtime:
-        image: ${TOLO_RT_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime:sha-0ae71f5}
+        image: ${TOLO_RT_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime:sha-eec627e}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-realtime.git#0ae71f5dc654bc7a7dc01e1d9127a71ed153a5ae
@@ -36,7 +36,7 @@ services:
                 condition: service_started
 
     realtime-migrate:
-        image: ${TOLO_RT_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime-migrate:sha-0ae71f5}
+        image: ${TOLO_RT_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-realtime-migrate:sha-eec627e}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-realtime.git#0ae71f5dc654bc7a7dc01e1d9127a71ed153a5ae
