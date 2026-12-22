@@ -32,8 +32,6 @@ jobs:
             # is exercised; 0 would make the threshold immediate.
             FLOW_HIGH_STAGNATION_DURATION_MIN: "0.1"
             PROPOSAL_RUNBOOK: integration-proposal-fast.yml
-            TOLO_OBS_IMAGE: ghcr.io/pj-hoakari/tolo-observation:sha-1995eb2
-            TOLO_OBS_MIGRATE_IMAGE: ghcr.io/pj-hoakari/tolo-observation-migrate:sha-1995eb2
         steps:
             - name: Checkout
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
