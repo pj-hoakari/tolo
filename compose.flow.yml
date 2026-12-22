@@ -1,6 +1,6 @@
 services:
     flow-control:
-        image: ${TOLO_FLOW_IMAGE:-ghcr.io/pj-hoakari/tolo-flow-control:sha-e16e492}
+        image: ${TOLO_FLOW_IMAGE:-ghcr.io/pj-hoakari/tolo-flow-control:sha-2caa767}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-flow-control.git#5777ba576bd04a232eab1c26b64cf82e5a417809
