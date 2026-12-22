@@ -8,7 +8,7 @@
 
 ```bash
 export COMPOSE_PROJECT_NAME=tolointegration
-export COMPOSE_FILE=compose.yml:compose.tm.yml:compose.ga.yml:compose.obs.yml:compose.op.yml:compose.flow.yml
+export COMPOSE_FILE=compose.yml:compose.tm.yml:compose.ga.yml:compose.obs.yml:compose.op.yml:compose.flow.yml:compose.notification.yml
 docker compose up -d
 task fakeidp:up
 ```
@@ -47,7 +47,7 @@ runbook は次の 4 つに分かれる
 | runbook | 内容 |
 | --- | --- |
 | `integration-seed.yml` | 事前データを作り、作った ID と観測ページのパスを出力する |
-| `integration-connection-state.yml` | スタッフ 1 人分のトークンを取り、Operation の `UpdateConnectionState` に接続状態を登録する |
+| `integration-connection-state.yml` | スタッフ 1 人分のトークンを取り、Operation の `UpdateConnectionState` に接続状態を、Notification の `RegisterDeviceToken` に端末を登録する |
 | `integration-cycle.yml` | 1 サイクル分の `Heartbeat` と `ReportMeasurements` を送り、提案を含む行を数える |
 | `integration-proposal.yml` | seed を実行し、スタッフの接続状態を登録し、cycle を 60 秒ずつ空けて繰り返し、提案を含む行が現れたら成功にする |
 | `integration-proposal-fast.yml` | E2E 用。同じ検証を 5 秒間隔で行う。観測サイクルと停滞閾値を短縮したスタックでのみ使う |

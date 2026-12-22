@@ -82,11 +82,11 @@ for procedure in RequestProposalDelivery RecordFeedbackValues; do
         "select(.audit.method? == \"/tolo.operation.v1.DeliveryCoordinationService/${procedure}\" and .audit.caller_service == \"tolo-observation\" and .audit.http_status == 200) | .audit"
 done
 
-printf '\n# 4. the SendPush log-only skeleton\n'
-require_log operation 'SendPush to staff-offline' \
-    'select(.message == "notification SendPush (log-only skeleton)" and .recipient_user_ids == ["staff-offline"])'
+printf '\n# 4. Notification Service pushed the proposal to the registered device of staff-offline\n'
+require_log notification 'push to staff-offline' \
+    'select(.message == "push logged instead of sent" and .user_id == "staff-offline")'
 delivery_id="$(printf '%s' "${found}" | jq -r '.data.delivery_id')"
-proposal_event_id="$(printf '%s' "${found}" | jq -r '.event_id')"
+proposal_event_id="$(printf '%s' "${found}" | jq -r '.data.event_id')"
 
 printf '\n# 5. the relay pushed the published messages from NATS JetStream to Guest Service and Realtime\n'
 eventually() {

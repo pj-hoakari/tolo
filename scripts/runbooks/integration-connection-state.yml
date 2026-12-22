@@ -1,4 +1,4 @@
-desc: スタッフとして Operation に接続状態を登録する
+desc: スタッフとして Operation に接続状態を、Notification に端末を登録する
 runners:
   gw: http://server:8080
   idp: http://fakeidp:8080
@@ -36,4 +36,27 @@ steps:
               deviceId: "{{ vars.userId }}-device"
               connected: "{{ vars.connected }}"
               at: "{{ now().UTC().Format('2006-01-02T15:04:05Z') }}"
+    test: current.res.status == 200
+  tenantToken:
+    idp:
+      /token:
+        post:
+          body:
+            application/json:
+              token_use: tenant_access
+              sub: "{{ vars.userId }}"
+              client_id: console-ui
+              tenant_id: "{{ vars.tenantId }}"
+              scope: tenant.read
+    test: current.res.status == 200
+  registerDevice:
+    gw:
+      /tolo.notification.v1.DeviceTokenService/RegisterDeviceToken:
+        post:
+          headers:
+            Authorization: "Bearer {{ steps.tenantToken.res.body.access_token }}"
+          body:
+            application/json:
+              deviceId: "{{ vars.userId }}-device"
+              fcmToken: "{{ vars.tenantId }}-{{ vars.userId }}"
     test: current.res.status == 200
