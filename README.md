@@ -37,7 +37,7 @@ fake IdP がネットワーク `tolo-idp` につながったままだと、そ�
 ## compose ファイル
 
 構成は、`compose.yml` にサービスごとのオーバーライドを重ねて作る  
-`Taskfile.yml` は、`COMPOSE_FILE` が未設定なら `compose.yml`・`compose.tm.yml`・`compose.ga.yml`・`compose.obs.yml`・`compose.op.yml`・`compose.flow.yml`・`compose.edge.yml`・`compose.guest.yml`・`compose.rt.yml`・`compose.web.yml` を重ねる  
+`Taskfile.yml` は、`COMPOSE_FILE` が未設定なら `compose.yml`・`compose.tm.yml`・`compose.ga.yml`・`compose.obs.yml`・`compose.op.yml`・`compose.flow.yml`・`compose.edge.yml`・`compose.guest.yml`・`compose.rt.yml`・`compose.notification.yml`・`compose.web.yml` を重ねる  
 プロジェクト名は `tolo` である
 
 | ファイル | 加えるもの |
@@ -51,6 +51,7 @@ fake IdP がネットワーク `tolo-idp` につながったままだと、そ�
 | `compose.edge.yml` | Firebase Emulator（ホストの 8081・9099・4000）と edge-bridge（ホストの 8787）。エミュレータは `firebase-emulator/` からビルドする |
 | `compose.guest.yml` | Guest Service とその DB・マイグレーション |
 | `compose.rt.yml` | Realtime とその DB・マイグレーション。`compose.edge.yml` の Firebase Emulator を使う |
+| `compose.notification.yml` | Notification とその DB・マイグレーション |
 | `compose.web.yml` | tolo-web の `dev` ターゲット（ホストの 3000）。`compose.edge.yml` と `NPM_TOKEN` が要る |
 | `compose.idp.yml` | 実物の IdP（tolo-idp）と ingress（ホストの 80 番）。`compose.tm.yml` が要る。`server` はホストの 18090 に移る |
 | `compose.idp-web.yml` | tolo-web を実物の IdP につなぐ。`compose.web.yml` と `compose.idp.yml` が要る |
@@ -69,7 +70,7 @@ Operation と Observation は、情報更新の push を NATS JetStream へ publ
 ストリームは Operation と Observation が起動時に作り、保存期限は両方に渡す `NATS_STREAM_MAX_AGE`（`24h`）で決まる  
 `push-relay` は JetStream から読み、`config/push/subscriptions.json` の購読ごとに受信エンドポイントへ `POST` する  
 購読の宛先は、`guest-status` と `guest-messages` が Guest Service（`guest`）、`realtime-delivery` が Realtime（`realtime`）の `/push/<トピック>` である  
-Notification はまだこの環境に含めておらず、`SendPush` は当面、ログに出すだけのスケルトンである  
+Notification（`notification`）は `PUSH_LOG_ONLY=true` で動かし、プッシュ通知を FCM へ送らずにログに出す。FCM にはエミュレータがないためである  
 `nats` に届くのは `operation`・`observation`・`push-relay` だけで、`guest` と `realtime` の 8080 に届くのは `server` と `push-relay` だけである  
 `operation` と `observation` は、`push-relay` の `/readyz` が 200 を返してから起動する。購読に届くのは consumer を作った後に publish されたメッセージだけだからである
 
@@ -79,12 +80,12 @@ Notification はまだこの環境に含めておらず、`SendPush` は当面�
 止めるときも同じ `COMPOSE_FILE` で `task down` を実行する
 
 ```bash
-export COMPOSE_FILE=compose.yml:compose.tm.yml:compose.ga.yml:compose.obs.yml:compose.op.yml:compose.flow.yml:compose.edge.yml:compose.guest.yml:compose.rt.yml:compose.web.yml:compose.o11y.yml:compose.o11y-services.yml
+export COMPOSE_FILE=compose.yml:compose.tm.yml:compose.ga.yml:compose.obs.yml:compose.op.yml:compose.flow.yml:compose.edge.yml:compose.guest.yml:compose.rt.yml:compose.notification.yml:compose.web.yml:compose.o11y.yml:compose.o11y-services.yml
 task up
 ```
 
 Jaeger UI は `http://localhost:16686` で開く  
-トレースを送るのは `server`・`push-relay`・`tenant-management`・`graph-authoring`・`observation`・`operation`・`edge-bridge`・`guest`・`realtime`・`web` である  
+トレースを送るのは `server`・`push-relay`・`tenant-management`・`graph-authoring`・`observation`・`operation`・`edge-bridge`・`guest`・`realtime`・`notification`・`web` である  
 `flow-control` と `idp` は OTLP でトレースを送る機能を持たないので、送り先を設定していない  
 Jaeger は各サービスがすでに参加しているネットワークに加わるだけで、サービス同士の到達性は変えない  
 Gateway は受け取った `traceparent` を引き継がないので、`web` のトレースと、Gateway から後段へ続くトレースは別のトレースになる
@@ -110,6 +111,8 @@ Gateway は受け取った `traceparent` を引き継がないので、`web` の
 | `TOLO_GUEST_MIGRATE_IMAGE` | `guest-migrate` | ghcr に公開された tolo-guest のイメージ（タグで固定） |
 | `TOLO_RT_IMAGE` | `realtime` | ghcr に公開された tolo-realtime のイメージ（タグで固定） |
 | `TOLO_RT_MIGRATE_IMAGE` | `realtime-migrate` | ghcr に公開された tolo-realtime のイメージ（タグで固定） |
+| `TOLO_NOTIFICATION_IMAGE` | `notification` | ghcr に公開された tolo-notification のイメージ（タグで固定） |
+| `TOLO_NOTIFICATION_MIGRATE_IMAGE` | `notification-migrate` | ghcr に公開された tolo-notification のイメージ（タグで固定） |
 | `TOLO_FLOW_IMAGE` | `flow-control` | ghcr に公開された tolo-flow-control のイメージ（タグで固定） |
 | `TOLO_EDGE_BRIDGE_IMAGE` | `edge-bridge` | ghcr に公開された tolo-edge-bridge のイメージ（タグで固定） |
 | `TOLO_FIREBASE_EMULATOR_IMAGE` | `firebase-emulator` | このリポジトリの `firebase-emulator/` からビルド |

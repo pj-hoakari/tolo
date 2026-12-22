@@ -1,0 +1,65 @@
+services:
+    server:
+        networks:
+            - notification
+
+    notification:
+        image: ${TOLO_NOTIFICATION_IMAGE:-ghcr.io/pj-hoakari/tolo-notification:sha-90fa006}
+        pull_policy: missing
+        build:
+            context: https://github.com/pj-hoakari/tolo-notification.git#90fa0069b1820d1ff8dc29a823cf99c8eeaf6b59
+        environment:
+            DATABASE_URL: postgres://notification-db:5432/notification?sslmode=disable&user=notification&password=${TOLO_NOTIFICATION_DB_PASSWORD:-notification}
+            INTERNAL_JWKS_URL: http://server:8080/.well-known/jwks.json
+            PUSH_LOG_ONLY: "true"
+        networks:
+            - notification
+            - notification-db
+        depends_on:
+            notification-migrate:
+                condition: service_completed_successfully
+            server:
+                condition: service_started
+
+    notification-migrate:
+        image: ${TOLO_NOTIFICATION_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-notification-migrate:sha-90fa006}
+        pull_policy: missing
+        build:
+            context: https://github.com/pj-hoakari/tolo-notification.git#90fa0069b1820d1ff8dc29a823cf99c8eeaf6b59
+            target: migrate
+        command:
+            - -database
+            - postgres://notification-db:5432/notification?sslmode=disable&user=notification&password=${TOLO_NOTIFICATION_DB_PASSWORD:-notification}
+            - up
+        networks:
+            - notification-db
+        depends_on:
+            notification-db:
+                condition: service_healthy
+        restart: "no"
+
+    notification-db:
+        image: postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+        environment:
+            POSTGRES_DB: notification
+            POSTGRES_USER: notification
+            POSTGRES_PASSWORD: ${TOLO_NOTIFICATION_DB_PASSWORD:-notification}
+        networks:
+            - notification-db
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+            start_period: 5s
+        volumes:
+            - notification-data:/var/lib/postgresql
+
+volumes:
+    notification-data:
+
+networks:
+    notification:
+        internal: true
+    notification-db:
+        internal: true

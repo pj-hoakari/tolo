@@ -61,7 +61,7 @@ probe() {
 }
 
 backends=''
-for svc in testbackend tenant-management graph-authoring observation operation guest realtime; do
+for svc in testbackend tenant-management graph-authoring observation operation guest realtime notification; do
     is_running "${svc}" && backends="${backends} ${svc}"
 done
 stores="$(printf '%s\n' "${running}" | grep -E -- '-db$|^flow-control$' || true)"
