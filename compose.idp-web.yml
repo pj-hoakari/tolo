@@ -28,7 +28,7 @@ services:
                 condition: service_started
 
     web-auth-schema:
-        image: ${TOLO_WEB_IMAGE:-tolo-web:cc67406}
+        image: ${TOLO_WEB_IMAGE:-tolo-web:6d99c39}
         user: "0"
         command: ["cp", "-R", "/app/db/migrations/.", "/migrations"]
         volumes:
