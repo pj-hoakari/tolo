@@ -4,7 +4,7 @@ services:
             - graph-authoring
 
     graph-authoring:
-        image: ${TOLO_GA_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring:sha-c9e3e11}
+        image: ${TOLO_GA_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring:sha-965f965}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-graph-authoring.git#c935e917431847ad595730852d3d8ac3165baef5
@@ -24,7 +24,7 @@ services:
                 condition: service_started
 
     graph-authoring-migrate:
-        image: ${TOLO_GA_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring-migrate:sha-c9e3e11}
+        image: ${TOLO_GA_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-graph-authoring-migrate:sha-965f965}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-graph-authoring.git#c935e917431847ad595730852d3d8ac3165baef5
