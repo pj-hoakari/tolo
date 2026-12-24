@@ -190,7 +190,7 @@ IdP は `compose.idp.yml` で固定した公開イメージを使う。カメラ
 ```bash
 task down
 task fakeidp:down
-TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-34f04ab task camera:e2e
+TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-a039efb task camera:e2e
 ```
 
 実物の IdP は ingress の 80 番と、固定名のネットワーク `tolo-idp` を使う  
@@ -240,7 +240,7 @@ BFF のセッションは、実物の IdP へのログインで作る。セッ�
 ```bash
 task down
 task fakeidp:down
-TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-34f04ab task machine:e2e
+TOLO_WEB_IMAGE=ghcr.io/pj-hoakari/tolo-web:sha-a039efb task machine:e2e
 ```
 
 `TOLO_WEB_IMAGE` を渡さないときは、`compose.web.yml` の固定コミットから `NPM_TOKEN` でビルドする  
