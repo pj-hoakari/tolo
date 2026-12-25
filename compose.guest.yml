@@ -8,7 +8,7 @@ services:
             - guest
 
     guest:
-        image: ${TOLO_GUEST_IMAGE:-ghcr.io/pj-hoakari/tolo-guest:sha-5f89672}
+        image: ${TOLO_GUEST_IMAGE:-ghcr.io/pj-hoakari/tolo-guest:sha-a58bbb6}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-guest.git#01dd3a0817ab2c7f3878f1a3ba2fc81e85f015dc
@@ -29,7 +29,7 @@ services:
                 condition: service_started
 
     guest-migrate:
-        image: ${TOLO_GUEST_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-guest-migrate:sha-5f89672}
+        image: ${TOLO_GUEST_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-guest-migrate:sha-a58bbb6}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-guest.git#01dd3a0817ab2c7f3878f1a3ba2fc81e85f015dc
