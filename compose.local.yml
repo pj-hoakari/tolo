@@ -1,0 +1,226 @@
+services:
+    tunnel-proxy:
+        image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+        environment:
+            LOCAL_PUBLIC_HOST: ${LOCAL_PUBLIC_HOST:-localhost}
+        volumes:
+            - ./config/local/Caddyfile:/etc/caddy/Caddyfile:ro
+        ports:
+            - "127.0.0.1:${LOCAL_ORIGIN_PORT:-18088}:8080"
+        networks: !override
+            - local
+        depends_on:
+            web:
+                condition: service_started
+            server:
+                condition: service_started
+            edge-bridge:
+                condition: service_started
+            firebase-emulator:
+                condition: service_healthy
+            idp:
+                condition: service_started
+        restart: unless-stopped
+
+    web:
+        image: ${TOLO_WEB_IMAGE:-tolo-web:local}
+        build:
+            context: ${LOCAL_WEB_DIR:-../tolo-web}
+            target: dev
+            secrets:
+                - npm_token
+        environment:
+            ROOT_DOMAIN: ${LOCAL_PUBLIC_HOST:-localhost}
+            SINGLE_ORIGIN_TENANT_SUBDOMAIN: ${LOCAL_TENANT_SUBDOMAIN:-test}
+            AUTH_MOCKING: disabled
+            AUTH_IDP_ISSUER: https://${LOCAL_PUBLIC_HOST:-localhost}
+            AUTH_IDP_CLIENT_ID: console-ui
+            AUTH_IDP_CLIENT_SECRET: ${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:-console-secret}
+            AUTH_RESOURCE_HOST: ${TOLO_RESOURCE_HOST:-api.example.com}
+            AUTH_IDP_CONNECTION_CLIENT_ID: observation-connection
+            AUTH_IDP_CONNECTION_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:-secret}
+            AUTH_CONNECTION_REDIRECT_URI: https://${LOCAL_PUBLIC_HOST:-localhost}/api/auth/connection/callback
+            AUTH_IDP_MACHINE_CLIENT_ID: edge-page
+            AUTH_IDP_MACHINE_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:-secret}
+            AUTH_IDP_MACHINE_REDIRECT_URI: https://${LOCAL_PUBLIC_HOST:-localhost}/api/auth/machine/callback
+            SIGNALING_PUBLIC_URL: https://${LOCAL_PUBLIC_HOST:-localhost}
+            FIRESTORE_EMULATOR_HOST: https://${LOCAL_PUBLIC_HOST:-localhost}
+            FIREBASE_AUTH_EMULATOR_HOST: https://${LOCAL_PUBLIC_HOST:-localhost}
+            FIREBASE_API_KEY: ${LOCAL_FIREBASE_API_KEY:-demo-tolo-web}
+        ports: !reset []
+        networks: !override
+            - local
+
+    server:
+        environment:
+            IDP_ISSUER: https://${LOCAL_PUBLIC_HOST:-localhost}
+            IDP_AUDIENCE: backend-api
+            IDP_INTROSPECTION_CLIENT_ID: service-gateway
+            IDP_INTROSPECTION_CLIENT_SECRET_FILE: /etc/tolo/idp-seed/introspection-client-secret
+        ports: !override
+            - "127.0.0.1:${LOCAL_GATEWAY_PORT:-18190}:8080"
+        networks: !override
+            - local
+
+    idp:
+        image: ${LOCAL_IDP_IMAGE:-ghcr.io/pj-hoakari/tolo-idp:0.8.0@sha256:2c95fb3538ca45efd0dafeffbf25f9132f412beaa42be0a5383377e0663016ef}
+        environment:
+            SERVER_FORWARD_HEADERS_STRATEGY: framework
+            TOLO_IDP_ISSUER: https://${LOCAL_PUBLIC_HOST:-localhost}
+            TOLO_IDP_LOGIN_PAGE_URL: https://${LOCAL_PUBLIC_HOST:-localhost}/login
+            TOLO_IDP_LOGIN_ERROR_PAGE_URL: https://${LOCAL_PUBLIC_HOST:-localhost}/auth/error
+            TOLO_IDP_CONSOLE_UI_REDIRECT_URI: https://${LOCAL_PUBLIC_HOST:-localhost}/api/auth/callback/tolo-idp
+            TOLO_IDP_CONSOLE_UI_POST_LOGOUT_REDIRECT_URI: https://${LOCAL_PUBLIC_HOST:-localhost}/auth/logged-out
+            TOLO_IDP_EDGE_PAGE_REDIRECT_URI: https://${LOCAL_PUBLIC_HOST:-localhost}/api/auth/machine/callback
+            TOLO_IDP_EDGE_PAGE_POST_LOGOUT_REDIRECT_URI: https://${LOCAL_PUBLIC_HOST:-localhost}/auth/logged-out
+            TOLO_IDP_OBSERVATION_CONNECTION_REDIRECT_URI: https://${LOCAL_PUBLIC_HOST:-localhost}/api/auth/connection/callback
+        networks: !override
+            - local
+
+    edge-bridge:
+        environment:
+            IDP_ISSUER: https://${LOCAL_PUBLIC_HOST:-localhost}
+            IDP_JWKS_URL: https://${LOCAL_PUBLIC_HOST:-localhost}/oauth2/jwks
+        ports: !override
+            - "127.0.0.1:${LOCAL_EDGE_BRIDGE_PORT:-18787}:8787"
+        networks: !override
+            - local
+
+    firebase-emulator:
+        ports: !override
+            - "127.0.0.1:${LOCAL_FIRESTORE_PORT:-18181}:8080"
+            - "127.0.0.1:${LOCAL_FIREBASE_AUTH_PORT:-19199}:9099"
+            - "127.0.0.1:${LOCAL_FIREBASE_UI_PORT:-14000}:4000"
+        networks: !override
+            - local
+
+    ingress:
+        ports: !override []
+        networks: !override
+            - local
+
+    keygen:
+        networks: !override
+            - local
+
+    nats:
+        networks: !override
+            - local
+
+    push-relay:
+        networks: !override
+            - local
+
+    push-relay-ready:
+        networks: !override
+            - local
+
+    tenant-management:
+        networks: !override
+            - local
+
+    tenant-management-migrate:
+        networks: !override
+            - local
+
+    tenant-management-seed:
+        networks: !override
+            - local
+
+    tenant-management-db:
+        networks: !override
+            - local
+
+    graph-authoring:
+        networks: !override
+            - local
+
+    graph-authoring-migrate:
+        networks: !override
+            - local
+
+    graph-authoring-db:
+        networks: !override
+            - local
+
+    observation:
+        networks: !override
+            - local
+
+    observation-migrate:
+        networks: !override
+            - local
+
+    observation-db:
+        networks: !override
+            - local
+
+    operation:
+        networks: !override
+            - local
+
+    operation-migrate:
+        networks: !override
+            - local
+
+    operation-db:
+        networks: !override
+            - local
+
+    flow-control:
+        networks: !override
+            - local
+
+    guest:
+        networks: !override
+            - local
+
+    guest-migrate:
+        networks: !override
+            - local
+
+    guest-db:
+        networks: !override
+            - local
+
+    realtime:
+        networks: !override
+            - local
+
+    realtime-migrate:
+        networks: !override
+            - local
+
+    realtime-db:
+        networks: !override
+            - local
+
+    web-auth-migrate:
+        networks: !override
+            - local
+
+    web-auth-db:
+        networks: !override
+            - local
+
+    idp-seed-secret:
+        networks: !override
+            - local
+
+    idp-db:
+        networks: !override
+            - local
+
+    idp-redis:
+        networks: !override
+            - local
+
+volumes:
+    idp-introspection:
+        name: tolo-local-idp-introspection
+
+networks:
+    local:
+        name: tolo-local
+    idp:
+        name: tolo-local-idp
