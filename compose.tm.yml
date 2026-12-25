@@ -4,7 +4,7 @@ services:
             - tenant-management
 
     tenant-management:
-        image: ${TOLO_TM_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management:sha-f4f2f90}
+        image: ${TOLO_TM_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management:sha-449dc49}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-tenant-management.git#a685399ec5bdca49307b094166f337d1b5358109
@@ -21,7 +21,7 @@ services:
                 condition: service_started
 
     tenant-management-migrate:
-        image: ${TOLO_TM_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management-migrate:sha-f4f2f90}
+        image: ${TOLO_TM_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-tenant-management-migrate:sha-449dc49}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-tenant-management.git#a685399ec5bdca49307b094166f337d1b5358109
