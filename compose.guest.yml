@@ -8,7 +8,7 @@ services:
             - guest
 
     guest:
-        image: ${TOLO_GUEST_IMAGE:-ghcr.io/pj-hoakari/tolo-guest:sha-a58bbb6}
+        image: ${TOLO_GUEST_IMAGE:-ghcr.io/pj-hoakari/tolo-guest:sha-0fd2812}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-guest.git#01dd3a0817ab2c7f3878f1a3ba2fc81e85f015dc
@@ -18,6 +18,7 @@ services:
             OBSERVATION_URL: http://server:8090
             OPERATION_URL: http://server:8090
             GRAPH_AUTHORING_URL: http://server:8090
+            TENANT_MANAGEMENT_URL: http://server:8090
         networks:
             - guest
             - guest-db
@@ -29,7 +30,7 @@ services:
                 condition: service_started
 
     guest-migrate:
-        image: ${TOLO_GUEST_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-guest-migrate:sha-a58bbb6}
+        image: ${TOLO_GUEST_MIGRATE_IMAGE:-ghcr.io/pj-hoakari/tolo-guest-migrate:sha-0fd2812}
         pull_policy: missing
         build:
             context: https://github.com/pj-hoakari/tolo-guest.git#01dd3a0817ab2c7f3878f1a3ba2fc81e85f015dc
