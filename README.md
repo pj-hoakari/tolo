@@ -11,7 +11,7 @@ Traffic Observation & Live Operations
 - Docker（Compose v2）
 - [Task](https://taskfile.dev)
 - `curl`・`jq`（トークンの発行と `task e2e` で使う）
-- `cloudflared`（`task local:up` と本番トンネルのタスクで使う。`mise install` で入る）
+- `cloudflared`（`task https-stack:up` と本番トンネルのタスクで使う。`mise install` で入る）
 - `NPM_TOKEN`（tolo-web のビルドで使う。作り方は [docs/setup-for-npm-package.md](docs/setup-for-npm-package.md)。`gh auth token` の値も使える）
 
 ## 起動
@@ -37,21 +37,21 @@ fake IdP がネットワーク `tolo-idp` につながったままだと、そ�
 
 ## ローカル HTTPS スタック（単一オリジン）
 
-`task local:up` は、実物の IdP を含む全サービスを 1 つの HTTPS ホストの下で起動する  
+`task https-stack:up` は、実物の IdP を含む全サービスを 1 つの HTTPS ホストの下で起動する  
 トンネルは既定で Cloudflare の Quick Tunnel（`*.trycloudflare.com`）を使い、URL を起動のたびに発行する  
 Quick Tunnel が使えない場合は、事前に作った名前付きトンネルを `LOCAL_TUNNEL_HOSTNAME` と `LOCAL_TUNNEL_NAME`（または `LOCAL_TUNNEL_ID` / `LOCAL_TUNNEL_TOKEN`）で指定できる
 
 > [!WARNING]
-> `task local:up` は既定で Quick Tunnel を使い、インターネットから到達できる HTTPS URL を発行する  
+> `task https-stack:up` は既定で Quick Tunnel を使い、インターネットから到達できる HTTPS URL を発行する  
 > このスタックは開発・検証用で、固定のログイン情報（`user-123` / `password`）と使い捨てのデータだけを前提にする  
-> URL を知った第三者がログインできるため、機密情報や実データを置かず、使わないときは `task local:down` で停止する  
+> URL を知った第三者がログインできるため、機密情報や実データを置かず、使わないときは `task https-stack:down` で停止する  
 > 公開したくない場合は Cloudflare Access などで入口を制限するか、アクセス制御のある名前付きトンネルを使う
 
 ```bash
-task local:up
-task local:status
-task local:down          # ボリュームも消すときは task local:down -- -v
-task local:reset         # ボリュームとトンネルの状態も消す
+task https-stack:up
+task https-stack:status
+task https-stack:down          # ボリュームも消すときは task https-stack:down -- -v
+task https-stack:reset         # ボリュームとトンネルの状態も消す
 ```
 
 名前付きトンネルの例:
@@ -59,7 +59,7 @@ task local:reset         # ボリュームとトンネルの状態も消す
 ```bash
 LOCAL_TUNNEL_HOSTNAME=tolo-local.example.com \
 LOCAL_TUNNEL_NAME=tolo-local \
-task local:up
+task https-stack:up
 ```
 
 `LOCAL_TUNNEL_TOKEN` で指定する場合、ingress は Cloudflare 側のリモート設定になる。そのトンネルのホストから `http://localhost:18088`（`LOCAL_ORIGIN_PORT`）へ転送するよう設定する
@@ -73,6 +73,41 @@ task local:up
   - Gateway `127.0.0.1:18190`、Edge Bridge `127.0.0.1:18787`、Firestore `127.0.0.1:18181`、Firebase Auth `127.0.0.1:19199`、Emulator UI `127.0.0.1:14000`
 - 状態とログは `.local/` に保存する（`AUTH_SECRET` と IdP のクライアント secret は初回起動時に生成して `.local/env` に保存する）
 - 単一オリジンの tolo-web は、単一ホストの下で固定テナントを扱うモード（`SINGLE_ORIGIN_TENANT_SUBDOMAIN`）に対応している必要がある
+
+## 公開用トンネルと実 IdP スタック
+
+`task prod:up` は production ビルドの `web` と fake IdP のスタックを、1 つのホスト名の Cloudflare Tunnel で公開する  
+`task prod:idp:up` は実物の IdP を含むスタックを、ルート・テナントアプリ・IdP の 3 つのホスト名で公開する
+
+```bash
+task prod:up
+task prod:status
+task prod:down
+
+task prod:idp:up
+task prod:idp:status
+task prod:idp:down
+```
+
+どちらのスタックも `.env` に `TUNNEL_TOKEN`・`TUNNEL_HOSTNAME`・`NPM_TOKEN` が必要になる  
+`task prod:up` では Cloudflare Tunnel の `TUNNEL_HOSTNAME` から `http://localhost:3000` へ転送し、`task tokens:write` が fake IdP のトークンを `.env` に書き込む
+
+`task prod:idp:up` では次の環境変数も必要になる（secret は `openssl rand -hex 32` などで生成する）  
+`task prod:idp:up` 用の tunnel は、`TOLO_ROOT_DOMAIN`・`TOLO_APP_HOST`・`TOLO_IDP_HOST` のホストをすべて `http://localhost:3000` へ転送するよう Cloudflare 側に設定する
+
+| 環境変数 | 内容 |
+| --- | --- |
+| `TOLO_ROOT_DOMAIN` | ルートドメインのホスト名 |
+| `TOLO_APP_HOST` | テナントアプリのホスト名（ルートドメインのサブドメイン） |
+| `TOLO_IDP_HOST` | IdP のホスト名（ルートドメインのサブドメイン） |
+| `TOLO_WEB_AUTH_SECRET` | Web BFF の認証 secret |
+| `TOLO_IDP_CONSOLE_UI_CLIENT_SECRET` | `console-ui` client の secret |
+| `TOLO_IDP_SEED_CLIENT_SECRET` | seed 用 client の secret |
+| `TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET` | Service Gateway の introspection secret |
+| `TOLO_IDP_SEED_PASSWORD` | seed ユーザーのパスワード（既定のユーザー名は `user-123`、`TOLO_IDP_SEED_USERNAME` で変更可） |
+
+`task idp:seed` は固定の seed ユーザー（`sub` は `71c68dc1-2c72-45ac-a191-1c47c1551011`）にテナント所属を作る  
+この公開スタックは IdP の `dev-native` プロファイルと seed ユーザーを使う検証用の構成なので、外部に公開するときは Cloudflare Access などで入口を制限する
 
 ## compose ファイル
 
@@ -95,6 +130,11 @@ task local:up
 | `compose.web.yml` | tolo-web の `dev` ターゲット（ホストの 3000）。`compose.edge.yml` と `NPM_TOKEN` が要る |
 | `compose.idp.yml` | 実物の IdP（tolo-idp）と ingress（ホストの 80 番）。`compose.tm.yml` が要る。`server` はホストの 18090 に移る |
 | `compose.idp-web.yml` | tolo-web を実物の IdP につなぐ。`compose.web.yml` と `compose.idp.yml` が要る |
+| `compose.local.yml` | ローカル HTTPS の単一オリジンスタック（`task https-stack:up`）。IdP・Gateway・Edge Bridge・Firebase Emulator・web を 1 ホストにまとめる |
+| `compose.prod.yml` | production ターゲットの `web`、ループバックへの公開、`restart` ポリシー |
+| `compose.tunnel.yml` | `task prod:up` 用の `tunnel-proxy`（web・Firebase Emulator・Gateway・Edge Bridge を 1 ホストに振り分ける） |
+| `compose.idp-public.yml` | 公開実 IdP スタックのホスト名・リダイレクト URI・必須 secret・seed ユーザー |
+| `compose.tunnel-idp.yml` | `task prod:idp:up` 用の `tunnel-proxy`（ルート・アプリ・IdP のホストを振り分ける） |
 | `compose.o11y.yml` | Jaeger を起動し、`server` と `push-relay` のトレースを Jaeger へ送る |
 | `compose.o11y-services.yml` | `compose.yml` 以外の既定のファイルにあるサービスのトレースを Jaeger へ送る。既定の構成と `compose.o11y.yml` が要る |
 
@@ -309,14 +349,19 @@ ingress がホストの 80 番を使うので、カメラの e2e のスタック
 | --- | --- |
 | `task up` | `COMPOSE_FILE` のサービスを `docker compose up -d --wait` で起動する |
 | `task down` | サービスを止める。`task down -- -v` でボリュームも消す |
-| `task local:up` | 実物の IdP を含む全サービスを単一の HTTPS トンネルホストで起動する |
-| `task local:down` | ローカル HTTPS スタックとトンネルを止める。`task local:down -- -v` でボリュームも消す |
-| `task local:status` | ローカル HTTPS スタックとトンネルの状態と疎通を表示する |
-| `task local:logs` | ローカル HTTPS スタックのログを追う。cloudflared のログはパスを表示する |
-| `task local:reset` | ローカル HTTPS スタックを止め、ボリュームと `.local/` を消す |
+| `task https-stack:up` | 実物の IdP を含む全サービスを単一の HTTPS トンネルホストで起動する |
+| `task https-stack:down` | ローカル HTTPS スタックとトンネルを止める。`task https-stack:down -- -v` でボリュームも消す |
+| `task https-stack:status` | ローカル HTTPS スタックとトンネルの状態と疎通を表示する |
+| `task https-stack:logs` | ローカル HTTPS スタックのログを追う。cloudflared のログはパスを表示する |
+| `task https-stack:reset` | ローカル HTTPS スタックを止め、ボリュームと `.local/` を消す |
 | `task fakeidp:up` | fake IdP を起動する。`task up` の後に実行する |
 | `task fakeidp:down` | fake IdP を止める。発行したトークンは使えなくなる |
 | `task tokens` | Web 用のトークンを `.env` の行の形で出力する |
+| `task tokens:write` | `.env` の Web 用トークンを有効なものに更新する。`FORCE=1` で再生成する |
+| `task tunnel:up` / `down` / `status` / `logs` / `url` | ホストの `cloudflared` を起動・停止・確認する |
+| `task prod:up` / `down` / `status` / `logs` / `build` | production ビルドの `web` と fake IdP のスタックを起動・操作する |
+| `task prod:idp:up` / `down` / `status` | 実物の IdP を含むスタックを公開ホスト名で起動・操作する |
+| `task idp:seed` | 公開実 IdP スタックの固定ユーザーにテナント所属を seed する |
 | `task e2e` | オンボーディング・招待の受諾・固定テナントのサブドメイン・Graph Authoring・Observation・Operation の確認、到達性の確認、Gateway のログにトークンが出ていないかの確認を実行する |
 | `task camera:e2e` | ESP32 カメラのデバイス認可から signaling の接続までを、実物の IdP・Tenant Management・認証 DB・Observation・Edge Bridge・Web BFF で確認する |
 | `task camera:down` | カメラ e2e 用のスタックを止める。`task camera:down -- -v` でボリュームも消す |
