@@ -1,0 +1,59 @@
+{
+	auto_https off
+	admin off
+}
+
+:8080 {
+	@edge path_regexp edge ^/tolo\.edgebridge\.v1\.
+	handle @edge {
+		reverse_proxy edge-bridge:8787 {
+			header_up Host {$LOCAL_PUBLIC_HOST}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$LOCAL_PUBLIC_HOST}
+		}
+	}
+
+	@gateway path_regexp gateway ^/tolo\.
+	handle @gateway {
+		reverse_proxy server:8080 {
+			header_up Host {$LOCAL_PUBLIC_HOST}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$LOCAL_PUBLIC_HOST}
+		}
+	}
+
+	@firestore path /google.firestore.v1.Firestore/* /v1/*
+	handle @firestore {
+		reverse_proxy firebase-emulator:8080 {
+			header_up Host {$LOCAL_PUBLIC_HOST}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$LOCAL_PUBLIC_HOST}
+		}
+	}
+
+	@firebaseauth path /identitytoolkit.googleapis.com/* /securetoken.googleapis.com/* /emulator/*
+	handle @firebaseauth {
+		reverse_proxy firebase-emulator:9099 {
+			header_up Host {$LOCAL_PUBLIC_HOST}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$LOCAL_PUBLIC_HOST}
+		}
+	}
+
+	@idp path /.well-known/* /oauth2/* /userinfo /connect/logout /api/login /api/logout /api/signup /api/device-authorization/*
+	handle @idp {
+		reverse_proxy idp:8080 {
+			header_up Host {$LOCAL_PUBLIC_HOST}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$LOCAL_PUBLIC_HOST}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			header_up Host {$LOCAL_PUBLIC_HOST}
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {$LOCAL_PUBLIC_HOST}
+		}
+	}
+}

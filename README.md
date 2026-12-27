@@ -11,6 +11,7 @@ Traffic Observation & Live Operations
 - Docker（Compose v2）
 - [Task](https://taskfile.dev)
 - `curl`・`jq`（トークンの発行と `task e2e` で使う）
+- `cloudflared`（`task local:up` と本番トンネルのタスクで使う。`mise install` で入る）
 - `NPM_TOKEN`（tolo-web のビルドで使う。作り方は [docs/setup-for-npm-package.md](docs/setup-for-npm-package.md)。`gh auth token` の値も使える）
 
 ## 起動
@@ -33,6 +34,45 @@ task tokens
 止めるときは、先に `task fakeidp:down` で fake IdP を止めてから `task down` を実行する  
 fake IdP がネットワーク `tolo-idp` につながったままだと、そのネットワークを削除できない  
 ボリュームも消すときは `task down -- -v` を実行する
+
+## ローカル HTTPS スタック（単一オリジン）
+
+`task local:up` は、実物の IdP を含む全サービスを 1 つの HTTPS ホストの下で起動する  
+トンネルは既定で Cloudflare の Quick Tunnel（`*.trycloudflare.com`）を使い、URL を起動のたびに発行する  
+Quick Tunnel が使えない場合は、事前に作った名前付きトンネルを `LOCAL_TUNNEL_HOSTNAME` と `LOCAL_TUNNEL_NAME`（または `LOCAL_TUNNEL_ID` / `LOCAL_TUNNEL_TOKEN`）で指定できる
+
+> [!WARNING]
+> `task local:up` は既定で Quick Tunnel を使い、インターネットから到達できる HTTPS URL を発行する  
+> このスタックは開発・検証用で、固定のログイン情報（`user-123` / `password`）と使い捨てのデータだけを前提にする  
+> URL を知った第三者がログインできるため、機密情報や実データを置かず、使わないときは `task local:down` で停止する  
+> 公開したくない場合は Cloudflare Access などで入口を制限するか、アクセス制御のある名前付きトンネルを使う
+
+```bash
+task local:up
+task local:status
+task local:down          # ボリュームも消すときは task local:down -- -v
+task local:reset         # ボリュームとトンネルの状態も消す
+```
+
+名前付きトンネルの例:
+
+```bash
+LOCAL_TUNNEL_HOSTNAME=tolo-local.example.com \
+LOCAL_TUNNEL_NAME=tolo-local \
+task local:up
+```
+
+`LOCAL_TUNNEL_TOKEN` で指定する場合、ingress は Cloudflare 側のリモート設定になる。そのトンネルのホストから `http://localhost:18088`（`LOCAL_ORIGIN_PORT`）へ転送するよう設定する
+
+- ホスト名は 1 つだけで、パスで IdP・Gateway・Edge Bridge・Firebase エミュレータ・web に振り分ける
+- テナントのサブドメインは `LOCAL_TENANT_SUBDOMAIN` で指定する（既定はホスト名の先頭ラベル）
+- Web の URL は `https://<ホスト>/management`、ログインは `user-123` / `password`
+- テスト用の固定テナントは `0123456789abcdef`、イベントは `fedcba9876543210`
+- `tolo-web` は既定で `../tolo-web` の作業ツリーからイメージをビルドする（`LOCAL_WEB_DIR` で変更、`LOCAL_SKIP_BUILD=1` と `LOCAL_WEB_IMAGE` / `TOLO_WEB_IMAGE` でビルド省略可。`idp` も `LOCAL_IDP_IMAGE` / `TOLO_IDP_IMAGE` で差し替え可）
+- ローカルのサービスは 1 つのネットワーク `tolo-local` にまとめ、ホストのポートも既定スタックと重ならないものを使う
+  - Gateway `127.0.0.1:18190`、Edge Bridge `127.0.0.1:18787`、Firestore `127.0.0.1:18181`、Firebase Auth `127.0.0.1:19199`、Emulator UI `127.0.0.1:14000`
+- 状態とログは `.local/` に保存する（`AUTH_SECRET` と IdP のクライアント secret は初回起動時に生成して `.local/env` に保存する）
+- 単一オリジンの tolo-web は、単一ホストの下で固定テナントを扱うモード（`SINGLE_ORIGIN_TENANT_SUBDOMAIN`）に対応している必要がある
 
 ## compose ファイル
 
@@ -117,7 +157,7 @@ Gateway は受け取った `traceparent` を引き継がないので、`web` の
 | `TOLO_EDGE_BRIDGE_IMAGE` | `edge-bridge` | ghcr に公開された tolo-edge-bridge のイメージ（タグで固定） |
 | `TOLO_FIREBASE_EMULATOR_IMAGE` | `firebase-emulator` | このリポジトリの `firebase-emulator/` からビルド |
 | `TOLO_WEB_IMAGE` | `web` | tolo-web の固定コミットからビルド |
-| `TOLO_IDP_IMAGE` | `idp`（`compose.idp.yml`） | ghcr の native ビルドの固定した版 |
+| `TOLO_IDP_IMAGE` | `idp`（`compose.idp.yml` / `compose.local.yml`） | ghcr の native ビルドの固定した版 |
 
 各サービスは、リリースで ghcr に公開されたイメージを `sha-<コミットの先頭 7 桁>` のタグで固定して使う  
 手元にそのタグのイメージがなければ、`docker compose up` が ghcr から取得する（`pull_policy: missing`）  
@@ -269,6 +309,11 @@ ingress がホストの 80 番を使うので、カメラの e2e のスタック
 | --- | --- |
 | `task up` | `COMPOSE_FILE` のサービスを `docker compose up -d --wait` で起動する |
 | `task down` | サービスを止める。`task down -- -v` でボリュームも消す |
+| `task local:up` | 実物の IdP を含む全サービスを単一の HTTPS トンネルホストで起動する |
+| `task local:down` | ローカル HTTPS スタックとトンネルを止める。`task local:down -- -v` でボリュームも消す |
+| `task local:status` | ローカル HTTPS スタックとトンネルの状態と疎通を表示する |
+| `task local:logs` | ローカル HTTPS スタックのログを追う。cloudflared のログはパスを表示する |
+| `task local:reset` | ローカル HTTPS スタックを止め、ボリュームと `.local/` を消す |
 | `task fakeidp:up` | fake IdP を起動する。`task up` の後に実行する |
 | `task fakeidp:down` | fake IdP を止める。発行したトークンは使えなくなる |
 | `task tokens` | Web 用のトークンを `.env` の行の形で出力する |
