@@ -1,0 +1,52 @@
+{
+	auto_https off
+	admin off
+}
+
+http://{$TOLO_ROOT_HOST}, http://{$TOLO_APP_HOST} {
+	@edge path_regexp edge ^/tolo\.edgebridge\.v1\.
+	handle @edge {
+		reverse_proxy edge-bridge:8787 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	@gateway path_regexp gateway ^/tolo\.
+	handle @gateway {
+		reverse_proxy server:8080 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	@firestore path /google.firestore.v1.Firestore/* /v1/*
+	handle @firestore {
+		reverse_proxy firebase-emulator:8080 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	@auth path /identitytoolkit.googleapis.com/* /securetoken.googleapis.com/* /emulator/*
+	handle @auth {
+		reverse_proxy firebase-emulator:9099 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-Host {host}
+		}
+	}
+}
+
+http://{$TOLO_IDP_HOST} {
+	reverse_proxy idp:8080 {
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host {host}
+	}
+}

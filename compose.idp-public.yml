@@ -1,0 +1,83 @@
+services:
+    web:
+        environment:
+            ROOT_DOMAIN: ${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}
+            AUTH_SECRET: ${TOLO_WEB_AUTH_SECRET:?set TOLO_WEB_AUTH_SECRET in .env}
+            AUTH_IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
+            AUTH_IDP_CLIENT_SECRET: ${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:?set TOLO_IDP_CONSOLE_UI_CLIENT_SECRET in .env}
+            AUTH_IDP_CONNECTION_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
+            AUTH_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/connection/callback
+            AUTH_IDP_MACHINE_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
+            AUTH_IDP_MACHINE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/machine/callback
+            AUTH_RESOURCE_HOST: ${TOLO_RESOURCE_HOST:-api.example.com}
+            SIGNALING_PUBLIC_URL: https://${TOLO_APP_HOST:?set TOLO_APP_HOST in .env}
+        ports: !override
+            - "127.0.0.1:13000:3000"
+
+    edge-bridge:
+        environment:
+            IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
+            IDP_JWKS_URL: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}/oauth2/jwks
+
+    server:
+        environment:
+            IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
+
+    idp-seed-secret:
+        environment:
+            SEED_CLIENT_SECRET: ${TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET:?set TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET in .env}
+
+    idp-public-seed-users:
+        image: alpine/openssl:3.5.8@sha256:3f25da71f70eba788067daac3f3df03bd1de7a7c52ed89fa93b94ad2c92d986b
+        entrypoint: ["/bin/sh", "-c"]
+        command:
+            - |
+              set -eu
+              username="$(printf '%s' "$${TOLO_IDP_SEED_USERNAME}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+              password="$(printf '%s' "$${TOLO_IDP_SEED_PASSWORD}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+              mkdir -p /seed
+              printf '{"users":[{"id":"71c68dc1-2c72-45ac-a191-1c47c1551011","tenantId":"0123456789abcdef","username":"%s","password":"%s"}]}\n' "$${username}" "$${password}" > /seed/users.json
+              chmod 0444 /seed/users.json
+        environment:
+            TOLO_IDP_SEED_USERNAME: ${TOLO_IDP_SEED_USERNAME:-user-123}
+            TOLO_IDP_SEED_PASSWORD: ${TOLO_IDP_SEED_PASSWORD:?set TOLO_IDP_SEED_PASSWORD in .env}
+        volumes:
+            - idp-public-seed-users:/seed
+        restart: "no"
+
+    idp:
+        environment:
+            SERVER_FORWARD_HEADERS_STRATEGY: framework
+            TOLO_IDP_ISSUER: https://${TOLO_IDP_HOST:?set TOLO_IDP_HOST in .env}
+            TOLO_IDP_LOGIN_PAGE_URL: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/login
+            TOLO_IDP_LOGIN_ERROR_PAGE_URL: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/auth/error
+            TOLO_IDP_CONSOLE_UI_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/callback/tolo-idp
+            TOLO_IDP_CONSOLE_UI_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/auth/logged-out
+            TOLO_IDP_EDGE_PAGE_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/machine/callback
+            TOLO_IDP_EDGE_PAGE_POST_LOGOUT_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/auth/logged-out
+            TOLO_IDP_OBSERVATION_CONNECTION_REDIRECT_URI: https://${TOLO_ROOT_DOMAIN:?set TOLO_ROOT_DOMAIN in .env}/api/auth/connection/callback
+            TOLO_IDP_CONSOLE_UI_CLIENT_SECRET: ${TOLO_IDP_CONSOLE_UI_CLIENT_SECRET:?set TOLO_IDP_CONSOLE_UI_CLIENT_SECRET in .env}
+            TOLO_IDP_SEED_CLIENT_SECRET: ${TOLO_IDP_SEED_CLIENT_SECRET:?set TOLO_IDP_SEED_CLIENT_SECRET in .env}
+            TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET: ${TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET:?set TOLO_IDP_SERVICE_GATEWAY_CLIENT_SECRET in .env}
+            TOLO_IDP_SEED_USERS_FILE: file:/seed/users.json
+        volumes:
+            - idp-public-seed-users:/seed:ro
+        depends_on:
+            idp-public-seed-users:
+                condition: service_completed_successfully
+        restart: unless-stopped
+
+    idp-db:
+        restart: unless-stopped
+
+    idp-redis:
+        restart: unless-stopped
+
+    web-auth-db:
+        restart: unless-stopped
+
+    ingress:
+        ports: !override []
+
+volumes:
+    idp-public-seed-users:
